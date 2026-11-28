@@ -53,43 +53,45 @@ export function norm(str) {
     .trim();
 }
 
-// 1. Efetivo CBMAM por Município (Total Polos: 818)
+// 1. Efetivo CBMAM por Município (Total Polos: 912 — Planilha 24/11/2026)
+// Fonte: CBMAM - OPERACIONAL.xlsx → Aba 02 (Capital 495 + Interior 417 = 912)
 export const BENCHMARK_PERMANENTE_CBMAM = {
-  Manaus: 477,
-  Apuí: 5,
-  'Atalaia do Norte': 8,
-  Autazes: 5,
-  Barcelos: 7,
-  Coari: 7,
-  Envira: 5,
-  Humaitá: 29,
+  Manaus: 495,
+  Apuí: 9,
+  'Atalaia do Norte': 9,
+  Autazes: 7,
+  Barcelos: 12,
+  Coari: 19,
+  Envira: 8,
+  Humaitá: 28,
   Iranduba: 28,
-  Itacoatiara: 24,
-  Itapiranga: 6,
-  Jutaí: 5,
-  Lábrea: 5,
-  Manaquiri: 7,
+  Itacoatiara: 28,
+  Itapiranga: 9,
+  Jutaí: 8,
+  Lábrea: 10,
+  Manaquiri: 8,
   Manacapuru: 30,
-  Manicoré: 5,
-  Maués: 5,
-  Nhamundá: 1,
-  'Novo Airão': 15,
-  'Novo Aripuanã': 4,
-  Parintins: 35,
+  Manicoré: 8,
+  Maués: 6,
+  Nhamundá: 7,
+  'Novo Airão': 17,
+  'Novo Aripuanã': 7,
+  Parintins: 34,
   'Presidente Figueiredo': 26,
   'Rio Preto da Eva': 22,
-  Tabatinga: 27,
-  Tapauá: 4,
-  Tefé: 26,
+  Tabatinga: 24,
+  Tapauá: 5,
+  Tefé: 35,
 };
 
-// 2. Dados Operacionais Oficiais em Campo (580 nos 26 Polos)
+// 2. Dados Operacionais Oficiais em Campo — Planilha CBMAM OPERACIONAL (24/11/2026)
+// Total: 75 OPAMV(7ªFase) + 35 FN + 257 Brig Mun + 153 Brig SEMA = 520 nos 26 Polos
 export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
   Manaus: {
     opamv: 0,
     opam_ref: 0,
-    prevfogo: 94,
-    fn: 11,
+    prevfogo: 0,
+    fn: 32,
     brig_mun: 0,
     brig_semas: 0,
   },
@@ -112,10 +114,10 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
   Autazes: {
     opamv: 0,
     opam_ref: 0,
-    prevfogo: 34,
+    prevfogo: 0,
     fn: 0,
     brig_mun: 13,
-    brig_semas: 12,
+    brig_semas: 6,
   },
   Barcelos: {
     opamv: 0,
@@ -142,7 +144,7 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 0,
   },
   Humaitá: {
-    opamv: 4,
+    opamv: 0,
     opam_ref: 0,
     prevfogo: 0,
     fn: 0,
@@ -150,7 +152,7 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 15,
   },
   Iranduba: {
-    opamv: 3,
+    opamv: 0,
     opam_ref: 0,
     prevfogo: 0,
     fn: 0,
@@ -158,9 +160,9 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 0,
   },
   Itacoatiara: {
-    opamv: 0,
-    opam_ref: 9,
-    prevfogo: 22,
+    opamv: 6,
+    opam_ref: 0,
+    prevfogo: 0,
     fn: 0,
     brig_mun: 0,
     brig_semas: 0,
@@ -190,7 +192,7 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 15,
   },
   Manaquiri: {
-    opamv: 2,
+    opamv: 0,
     opam_ref: 0,
     prevfogo: 0,
     fn: 0,
@@ -222,11 +224,11 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 0,
   },
   Nhamundá: {
-    opamv: 2,
-    opam_ref: 4,
+    opamv: 4,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 15,
+    brig_mun: 14,
     brig_semas: 0,
   },
   'Novo Airão': {
@@ -246,11 +248,11 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     brig_semas: 12,
   },
   Parintins: {
-    opamv: 0,
-    opam_ref: 14,
-    prevfogo: 46,
-    fn: 24,
-    brig_mun: 9,
+    opamv: 34,
+    opam_ref: 0,
+    prevfogo: 0,
+    fn: 3,
+    brig_mun: 10,
     brig_semas: 0,
   },
   'Presidente Figueiredo': {
@@ -258,15 +260,15 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 3,
+    brig_mun: 0,
     brig_semas: 0,
   },
   'Rio Preto da Eva': {
-    opamv: 0,
-    opam_ref: 7,
+    opamv: 6,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 6,
+    brig_mun: 11,
     brig_semas: 0,
   },
   Tabatinga: {
@@ -279,10 +281,10 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
   },
   Tapauá: {
     opamv: 2,
-    opam_ref: 1,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 0,
+    brig_mun: 5,
     brig_semas: 12,
   },
   Tefé: {
@@ -290,20 +292,21 @@ export const BENCHMARK_MUNICIPIOS_OPERACIONAL = {
     opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 5,
+    brig_mun: 16,
     brig_semas: 0,
   },
 };
 
-// 3. Bases Temporárias Oficiais em Campo (162 Operacionais)
+// 3. Bases Temporárias Oficiais em Campo — Planilha CBMAM OPERACIONAL (24/11/2026)
+// Total: 20 OPAMV(7ªFase) + 50 Brig Mun + 50 Brig SEMA = 120 nas 12 Bases
 export const BENCHMARK_BASES_OPERACIONAL = {
   'Autazes Posto Km 53': {
-    opamv: 0,
-    opam_ref: 4,
+    opamv: 2,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
     brig_mun: 0,
-    brig_semas: 0,
+    brig_semas: 6,
   },
   Anamã: {
     opamv: 0,
@@ -314,16 +317,16 @@ export const BENCHMARK_BASES_OPERACIONAL = {
     brig_semas: 0,
   },
   Barreirinha: {
-    opamv: 0,
-    opam_ref: 2,
+    opamv: 2,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
-    brig_mun: 0,
+    brig_mun: 17,
     brig_semas: 0,
   },
   'Boa Vista do Ramos': {
-    opamv: 0,
-    opam_ref: 8,
+    opamv: 4,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
     brig_mun: 15,
@@ -331,16 +334,16 @@ export const BENCHMARK_BASES_OPERACIONAL = {
   },
   'Boca do Acre': {
     opamv: 2,
-    opam_ref: 1,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
     brig_mun: 0,
     brig_semas: 15,
   },
   Borba: {
-    opamv: 3,
+    opamv: 2,
     opam_ref: 0,
-    prevfogo: 28,
+    prevfogo: 0,
     fn: 0,
     brig_mun: 0,
     brig_semas: 10,
@@ -362,8 +365,8 @@ export const BENCHMARK_BASES_OPERACIONAL = {
     brig_semas: 11,
   },
   'Careiro Castanho': {
-    opamv: 2,
-    opam_ref: 3,
+    opamv: 4,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
     brig_mun: 0,
@@ -371,8 +374,8 @@ export const BENCHMARK_BASES_OPERACIONAL = {
   },
   'Careiro da Várzea': {
     opamv: 0,
-    opam_ref: 4,
-    prevfogo: 23,
+    opam_ref: 0,
+    prevfogo: 0,
     fn: 0,
     brig_mun: 0,
     brig_semas: 0,
@@ -387,7 +390,7 @@ export const BENCHMARK_BASES_OPERACIONAL = {
   },
   Urucurituba: {
     opamv: 2,
-    opam_ref: 1,
+    opam_ref: 0,
     prevfogo: 0,
     fn: 0,
     brig_mun: 18,
@@ -395,36 +398,37 @@ export const BENCHMARK_BASES_OPERACIONAL = {
   },
 };
 
-// 4. Efetivo Geral — Todas as Instituições (Total: 1.470)
+// 4. Efetivo Geral — Todas as Instituições (Total: 1.357 — Planilha CBMAM OPERACIONAL 24/11/2026)
+// Fonte: CBMAM - OPERACIONAL.xlsx → Aba 01 - EFETIVO GERAL
 export const EFETIVO_GERAL_INSTITUICOES = [
   {
     instituicao: 'CBMAM CAPITAL (PERMANENTE)',
-    quantitativo: 477,
-    participacao: '32,4%',
+    quantitativo: 495,
+    participacao: '36,5%',
     cor: '#dc2626',
   },
   {
     instituicao: 'CBMAM INTERIOR (PERMANENTE)',
-    quantitativo: 350,
-    participacao: '23,8%',
+    quantitativo: 417,
+    participacao: '30,7%',
     cor: '#ef4444',
   },
   {
     instituicao: 'BRIGADISTAS MUNICIPAIS',
-    quantitativo: 208,
-    participacao: '14,1%',
+    quantitativo: 257,
+    participacao: '18,9%',
     cor: '#fb923c',
   },
   {
     instituicao: 'BRIGADISTAS SEMA',
     quantitativo: 153,
-    participacao: '10,4%',
+    participacao: '11,3%',
     cor: '#a3e635',
   },
   {
     instituicao: 'FORÇA NACIONAL',
     quantitativo: 35,
-    participacao: '2,4%',
+    participacao: '2,6%',
     cor: '#22d3ee',
   },
   {
