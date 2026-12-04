@@ -3470,3 +3470,47 @@ body {
     print-color-adjust: exact !important;
   }
 }
+
+/* --------------------------------------------------------------------------
+   SELETOR TÁTICO: EFETIVO TOTAL ⟷ EFETIVO DIÁRIO
+   -------------------------------------------------------------------------- */
+.efetivo-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+.efetivo-mode-btn {
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  white-space: nowrap;
+}
+
+.efetivo-mode-btn:hover {
+  color: #f8fafc;
+}
+
+.efetivo-mode-btn.active.total {
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 6px rgba(2, 132, 199, 0.45);
+}
+
+.efetivo-mode-btn.active.diario {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  color: #ffffff;
+  box-shadow: 0 1px 6px rgba(16, 185, 129, 0.45);
+}

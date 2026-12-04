@@ -28,8 +28,7 @@ async function fetchAsDataUrl(url) {
 export async function exportSvgToPng(stats = {}, reportDate = null) {
   const svgElement = document.getElementById('tactical-svg');
   if (!svgElement) {
-    alert('Elemento do mapa não encontrado!');
-    return;
+    return { ok: false, error: 'Elemento do mapa não encontrado!' };
   }
 
   try {
@@ -203,8 +202,12 @@ export async function exportSvgToPng(stats = {}, reportDate = null) {
     document.body.removeChild(downloadLink);
 
     URLApi.revokeObjectURL(blobURL);
+    return { ok: true, filename: downloadLink.download };
   } catch (error) {
     console.error('Erro na exportação 4K:', error);
-    alert('Erro ao exportar imagem 4K. Tente novamente.');
+    return {
+      ok: false,
+      error: error?.message || 'Erro ao exportar imagem 4K.',
+    };
   }
 }

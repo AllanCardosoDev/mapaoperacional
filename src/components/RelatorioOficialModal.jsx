@@ -61,6 +61,10 @@ function fmtNum(val) {
 
 export function RelatorioOficialModal({
   dbEfetivo = [],
+  dbEfetivoTotal = null,
+  dbEfetivoDiario = null,
+  efetivoMode = 'total',
+  onChangeEfetivoMode = () => {},
   dbRecursos = null,
   reportDate = null,
   onClose,
@@ -106,10 +110,16 @@ export function RelatorioOficialModal({
     };
   }, [reportDate]);
 
-  // 1. Consolida os 26 Municípios Polo em tempo real a partir de dbEfetivo (com fallback canônico)
+  const activeEfetivo = useMemo(() => {
+    if (efetivoMode === 'diario') return dbEfetivoDiario || dbEfetivo || [];
+    return dbEfetivoTotal || dbEfetivo || [];
+  }, [efetivoMode, dbEfetivoDiario, dbEfetivoTotal, dbEfetivo]);
+
+  // 1. Consolida os 26 Municípios Polo em tempo real a partir do canal ativo ('diario' ou 'total')
   const polosList = useMemo(() => {
+    const isDiario = efetivoMode === 'diario';
     return MUNICIPIOS_POLO_LIST.map((nome, idx) => {
-      const found = (dbEfetivo || []).find(
+      const found = (activeEfetivo || []).find(
         (r) =>
           norm(r.mun) === norm(nome) &&
           (r.tipo === 'capital' || r.tipo === 'interior' || !r.tipo)
@@ -118,38 +128,59 @@ export function RelatorioOficialModal({
       const bmPerm = BENCHMARK_PERMANENTE_CBMAM[nome] || 0;
       const isCustom = !!found?._custom;
 
-      const cbmam = Number(
-        isCustom ? (found.cbmam ?? bmPerm) : found?.cbmam || bmPerm
-      );
-      const opamv = Number(
-        isCustom
-          ? (found.opamv ?? bm.opamv ?? 0)
-          : found?.opamv || bm.opamv || 0
-      );
-      const opam_ref = Number(
-        isCustom
-          ? (found.opam_ref ?? bm.opam_ref ?? 0)
-          : found?.opam_ref || bm.opam_ref || 0
-      );
-      const prevfogo = Number(
-        isCustom
-          ? (found.prevfogo ?? bm.prevfogo ?? 0)
-          : found?.prevfogo || bm.prevfogo || 0
-      );
-      const fn = Number(
-        isCustom ? (found.fn ?? bm.fn ?? 0) : found?.fn || bm.fn || 0
-      );
-      const brig_mun = Number(
-        isCustom
-          ? (found.brig_mun ?? bm.brig_mun ?? 0)
-          : found?.brig_mun || bm.brig_mun || 0
-      );
-      const brig_semas = Number(
-        isCustom
-          ? (found.brig_semas ?? bm.brig_semas ?? 0)
-          : found?.brig_semas || bm.brig_semas || 0
-      );
-      const total = opamv + opam_ref + prevfogo + fn + brig_mun + brig_semas;
+      const cbmam = isDiario
+        ? Number(
+            found?.cbmam ?? found?.serv_ord ?? found?.ord ?? found?.servico ?? 0
+          )
+        : Number(isCustom ? (found.cbmam ?? bmPerm) : found?.cbmam || bmPerm);
+      const opamv = isDiario
+        ? Number(found?.opamv ?? 0)
+        : Number(
+            isCustom
+              ? (found.opamv ?? bm.opamv ?? 0)
+              : found?.opamv || bm.opamv || 0
+          );
+      const opam_ref = isDiario
+        ? Number(found?.opam_ref ?? 0)
+        : Number(
+            isCustom
+              ? (found.opam_ref ?? bm.opam_ref ?? 0)
+              : found?.opam_ref || bm.opam_ref || 0
+          );
+      const extraOp =
+        Number(found?.inc1 ?? 0) +
+        Number(found?.inc2 ?? 0) +
+        Number(found?.inc3 ?? 0) +
+        Number(found?.seg ?? 0) +
+        Number(found?.cbmsp ?? 0) +
+        Number(found?.marinha ?? 0);
+      const prevfogo = isDiario
+        ? Number(found?.prevfogo ?? 0)
+        : Number(
+            isCustom
+              ? (found.prevfogo ?? bm.prevfogo ?? 0)
+              : found?.prevfogo || bm.prevfogo || 0
+          );
+      const fn = isDiario
+        ? Number(found?.fn ?? 0)
+        : Number(isCustom ? (found.fn ?? bm.fn ?? 0) : found?.fn || bm.fn || 0);
+      const brig_mun = isDiario
+        ? Number(found?.brig_mun ?? 0)
+        : Number(
+            isCustom
+              ? (found.brig_mun ?? bm.brig_mun ?? 0)
+              : found?.brig_mun || bm.brig_mun || 0
+          );
+      const brig_semas = isDiario
+        ? Number(found?.brig_semas ?? 0)
+        : Number(
+            isCustom
+              ? (found.brig_semas ?? bm.brig_semas ?? 0)
+              : found?.brig_semas || bm.brig_semas || 0
+          );
+      const opOnly =
+        opamv + opam_ref + extraOp + prevfogo + fn + brig_mun + brig_semas;
+      const total = isDiario ? cbmam + opOnly : opOnly;
 
       return {
         ordem: idx + 1,
@@ -167,12 +198,13 @@ export function RelatorioOficialModal({
         total,
       };
     });
-  }, [dbEfetivo]);
+  }, [activeEfetivo, efetivoMode]);
 
-  // 2. Consolida as 12 Bases Temporárias em tempo real a partir de dbEfetivo
+  // 2. Consolida as 12 Bases Temporárias em tempo real a partir do canal ativo
   const basesList = useMemo(() => {
+    const isDiario = efetivoMode === 'diario';
     return BASES_TEMPORARIAS_LIST.map((nome, idx) => {
-      const found = (dbEfetivo || []).find(
+      const found = (activeEfetivo || []).find(
         (r) =>
           (r.tipo === 'base' || norm(r.mun).includes('km 53')) &&
           (norm(r.mun) === norm(nome) ||
@@ -181,35 +213,61 @@ export function RelatorioOficialModal({
       const bm = BENCHMARK_BASES_OPERACIONAL[nome] || {};
       const isCustom = !!found?._custom;
 
-      const opamv = Number(
-        isCustom
-          ? (found.opamv ?? bm.opamv ?? 0)
-          : found?.opamv || bm.opamv || 0
-      );
-      const opam_ref = Number(
-        isCustom
-          ? (found.opam_ref ?? bm.opam_ref ?? 0)
-          : found?.opam_ref || bm.opam_ref || 0
-      );
-      const prevfogo = Number(
-        isCustom
-          ? (found.prevfogo ?? bm.prevfogo ?? 0)
-          : found?.prevfogo || bm.prevfogo || 0
-      );
-      const fn = Number(
-        isCustom ? (found.fn ?? bm.fn ?? 0) : found?.fn || bm.fn || 0
-      );
-      const brig_mun = Number(
-        isCustom
-          ? (found.brig_mun ?? bm.brig_mun ?? 0)
-          : found?.brig_mun || bm.brig_mun || 0
-      );
-      const brig_semas = Number(
-        isCustom
-          ? (found.brig_semas ?? bm.brig_semas ?? 0)
-          : found?.brig_semas || bm.brig_semas || 0
-      );
-      const total = opamv + opam_ref + prevfogo + fn + brig_mun + brig_semas;
+      const cbmam = isDiario ? Number(found?.cbmam ?? 0) : 0;
+      const opamv = isDiario
+        ? Number(found?.opamv ?? 0)
+        : Number(
+            isCustom
+              ? (found.opamv ?? bm.opamv ?? 0)
+              : found?.opamv || bm.opamv || 0
+          );
+      const opam_ref = isDiario
+        ? Number(found?.opam_ref ?? 0)
+        : Number(
+            isCustom
+              ? (found.opam_ref ?? bm.opam_ref ?? 0)
+              : found?.opam_ref || bm.opam_ref || 0
+          );
+      const extraOp =
+        Number(found?.inc1 ?? 0) +
+        Number(found?.inc2 ?? 0) +
+        Number(found?.inc3 ?? 0) +
+        Number(found?.seg ?? 0) +
+        Number(found?.cbmsp ?? 0) +
+        Number(found?.marinha ?? 0);
+      const prevfogo = isDiario
+        ? Number(found?.prevfogo ?? 0)
+        : Number(
+            isCustom
+              ? (found.prevfogo ?? bm.prevfogo ?? 0)
+              : found?.prevfogo || bm.prevfogo || 0
+          );
+      const fn = isDiario
+        ? Number(found?.fn ?? 0)
+        : Number(isCustom ? (found.fn ?? bm.fn ?? 0) : found?.fn || bm.fn || 0);
+      const brig_mun = isDiario
+        ? Number(found?.brig_mun ?? 0)
+        : Number(
+            isCustom
+              ? (found.brig_mun ?? bm.brig_mun ?? 0)
+              : found?.brig_mun || bm.brig_mun || 0
+          );
+      const brig_semas = isDiario
+        ? Number(found?.brig_semas ?? 0)
+        : Number(
+            isCustom
+              ? (found.brig_semas ?? bm.brig_semas ?? 0)
+              : found?.brig_semas || bm.brig_semas || 0
+          );
+      const total =
+        cbmam +
+        opamv +
+        opam_ref +
+        extraOp +
+        prevfogo +
+        fn +
+        brig_mun +
+        brig_semas;
 
       return {
         ordem: idx + 1,
@@ -217,7 +275,7 @@ export function RelatorioOficialModal({
         tipo: 'base',
         crbm: getCrbmByMunicipio(nome) || '2º CRBM',
         inArco: ARCO_FOGO_SET.has(norm(nome)),
-        cbmam: 0,
+        cbmam,
         opamv,
         opam_ref,
         prevfogo,
@@ -227,7 +285,7 @@ export function RelatorioOficialModal({
         total,
       };
     });
-  }, [dbEfetivo]);
+  }, [activeEfetivo, efetivoMode]);
 
   // 3. Subtotais e Total Geral dinâmicos
   const sumList = (list) =>
@@ -259,9 +317,11 @@ export function RelatorioOficialModal({
   const totBases = useMemo(() => sumList(basesList), [basesList]);
 
   const totGeral = useMemo(() => {
-    const cbmamCap = polosList.find((p) => p.nome === 'Manaus')?.cbmam ?? 477;
+    const isDiario = efetivoMode === 'diario';
+    const cbmamCap = polosList.find((p) => p.nome === 'Manaus')?.cbmam ?? 0;
     const cbmamIntPolos = totPolos.cbmam - cbmamCap;
-    const cbmamIntComAdm = cbmamIntPolos + ADM_2_CRBM_MANAUS;
+    const admExtra = isDiario ? 0 : ADM_2_CRBM_MANAUS;
+    const cbmamIntComAdm = cbmamIntPolos + totBases.cbmam + admExtra;
     const opamv = totPolos.opamv + totBases.opamv;
     const opam_ref = totPolos.opam_ref + totBases.opam_ref;
     const prevfogo = totPolos.prevfogo + totBases.prevfogo;
@@ -272,11 +332,12 @@ export function RelatorioOficialModal({
     const capitalAtuacao =
       polosList.find((p) => p.nome === 'Manaus')?.total ?? 0;
     const interiorAtuacao = totalAtuacao - capitalAtuacao;
-    const efetivoGeralInstituicoes =
-      cbmamCap + cbmamIntComAdm + brig_mun + brig_semas + fn + prevfogo;
+    const efetivoGeralInstituicoes = isDiario
+      ? totalAtuacao
+      : cbmamCap + cbmamIntComAdm + brig_mun + brig_semas + fn + prevfogo;
 
     return {
-      cbmam: totPolos.cbmam,
+      cbmam: totPolos.cbmam + totBases.cbmam,
       cbmamCap,
       cbmamIntPolos,
       cbmamIntComAdm,
@@ -293,7 +354,7 @@ export function RelatorioOficialModal({
       interiorAtuacao,
       efetivoGeralInstituicoes,
     };
-  }, [polosList, totPolos, totBases]);
+  }, [polosList, totPolos, totBases, efetivoMode]);
 
   // 4. Quadro 01 — Efetivo Geral Dinâmico por Instituição
   const quadro01Instituicoes = useMemo(() => {
@@ -752,7 +813,31 @@ export function RelatorioOficialModal({
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <div className="efetivo-mode-switch">
+              <button
+                type="button"
+                className={`efetivo-mode-btn ${efetivoMode === 'total' ? 'active total' : ''}`}
+                onClick={() => onChangeEfetivoMode('total')}
+              >
+                Efetivo Total
+              </button>
+              <button
+                type="button"
+                className={`efetivo-mode-btn ${efetivoMode === 'diario' ? 'active diario' : ''}`}
+                onClick={() => onChangeEfetivoMode('diario')}
+              >
+                Efetivo Diário
+              </button>
+            </div>
+
             <button
               type="button"
               onClick={handleCopyBriefing}

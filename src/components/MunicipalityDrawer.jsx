@@ -32,6 +32,7 @@ export function MunicipalityDrawer({
   onClose,
   dbEfetivo = null,
   dbRecursos = null,
+  efetivoMode = 'total',
 }) {
   const [personnelToAdd, setPersonnelToAdd] = useState(10);
   const [personnelType, setPersonnelType] = useState('efetivo_militar');
@@ -368,7 +369,7 @@ export function MunicipalityDrawer({
                   letterSpacing: '0.5px',
                 }}
               >
-                Efetivo Total
+                {efetivoMode === 'diario' ? 'Efetivo Diário' : 'Efetivo Total'}
               </div>
               <div style={{ fontSize: 19, fontWeight: 900, color: '#ffffff' }}>
                 {breakdown.totalEfetivo}{' '}
@@ -527,7 +528,9 @@ export function MunicipalityDrawer({
                   className="block-title"
                   style={{ color: '#6ee7b7', fontWeight: 900 }}
                 >
-                  Efetivo Homologado (Banco Supabase)
+                  {efetivoMode === 'diario'
+                    ? 'Efetivo Diário (Inserção · Supabase)'
+                    : 'Efetivo Total Homologado (Supabase)'}
                 </span>
               </div>
               <span

@@ -71,6 +71,7 @@ const METRO_CLUSTER_OFFSETS = {
 export function OperationalMap({
   placedTokens = [],
   dbEfetivo = [],
+  efetivoMode = 'total',
   selectedMuniName,
   onSelectMuni,
   onDropToken,
@@ -229,17 +230,48 @@ export function OperationalMap({
         const entry = ensureEntry(mName);
         const op1 = Number(r.opamv || 0);
         const op2 = Number(r.opam_ref || 0);
+        const incExtra =
+          Number(r.inc1 || 0) + Number(r.inc2 || 0) + Number(r.inc3 || 0);
+        const segVal = Number(r.seg || 0);
+        const extMil = Number(r.cbmsp || 0) + Number(r.marinha || 0);
         const pf = Number(r.prevfogo || 0);
         const fnVal = Number(r.fn || 0);
         const bMun = Number(r.brig_mun || 0);
         const bSema = Number(r.brig_semas || 0);
-        const cbmamP = Number(r.cbmam || 0);
-        const rowOpTotal = op1 + op2 + pf + fnVal + bMun + bSema;
+        const cbmamP = Number(r.cbmam ?? r.serv_ord ?? r.servico ?? r.ord ?? 0);
+        const rowOpTotal =
+          efetivoMode === 'diario'
+            ? cbmamP +
+              op1 +
+              op2 +
+              incExtra +
+              segVal +
+              extMil +
+              pf +
+              fnVal +
+              bMun +
+              bSema
+            : (r.tipo === 'base' ? cbmamP : 0) +
+              op1 +
+              op2 +
+              incExtra +
+              segVal +
+              extMil +
+              pf +
+              fnVal +
+              bMun +
+              bSema;
 
         entry.cbmamPerm += cbmamP;
         entry.opamv += op1;
         entry.opamRef += op2;
-        entry.militares += op1 + op2;
+        entry.militares +=
+          (efetivoMode === 'diario' ? cbmamP : 0) +
+          op1 +
+          op2 +
+          incExtra +
+          segVal +
+          extMil;
         entry.prevfogo += pf;
         entry.fn += fnVal;
         entry.brigadistas += bMun;
@@ -321,7 +353,7 @@ export function OperationalMap({
       }
     });
     return map;
-  }, [placedTokens, dbEfetivo]);
+  }, [placedTokens, dbEfetivo, efetivoMode]);
 
   // Verifica se um município corresponde ao filtro ativo da sidebar
   const matchesActiveFilter = useCallback(
@@ -728,6 +760,7 @@ export function OperationalMap({
       <div className="map-search-bar">
         <Search size={15} color="#38bdf8" />
         <input
+          id="map-search-input"
           type="text"
           className="search-input-field"
           placeholder="Localizar município (ex: Manaus, Tefé, Apuí)..."

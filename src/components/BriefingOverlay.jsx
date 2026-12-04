@@ -30,6 +30,8 @@ function formatManausDate(date) {
 export function BriefingOverlay({
   stats,
   selectedDate,
+  efetivoMode = 'total',
+  onChangeEfetivoMode = () => {},
   mapTheme,
   onChangeMapTheme,
   onExportImage,
@@ -84,11 +86,17 @@ export function BriefingOverlay({
 
         <div className="briefing-kpis">
           <div className="briefing-kpi gold">
-            <span className="bk-label">EM ATUAÇÃO</span>
+            <span className="bk-label">
+              {efetivoMode === 'diario'
+                ? 'EFETIVO DIÁRIO'
+                : 'EM ATUAÇÃO (TOTAL)'}
+            </span>
             <span className="bk-val">{totalEfetivo}</span>
           </div>
           <div className="briefing-kpi red">
-            <span className="bk-label">CBMAM POLOS</span>
+            <span className="bk-label">
+              {efetivoMode === 'diario' ? 'CBMAM DIA' : 'CBMAM POLOS'}
+            </span>
             <span className="bk-val">{svOrd}</span>
           </div>
           <div className="briefing-kpi green">
@@ -109,6 +117,22 @@ export function BriefingOverlay({
             <Clock size={14} color="#38bdf8" />
             <span className="clock-time">{formatManausClock(now)}</span>
             <span className="clock-tz">AMT</span>
+          </div>
+
+          <div className="briefing-theme-switch">
+            {[
+              { id: 'total', label: 'Ef. Total' },
+              { id: 'diario', label: 'Ef. Diário' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className={`bt-btn ${efetivoMode === m.id ? 'active' : ''}`}
+                onClick={() => onChangeEfetivoMode(m.id)}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
 
           <div className="briefing-theme-switch">

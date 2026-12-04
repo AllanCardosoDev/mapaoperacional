@@ -9,6 +9,7 @@ import {
 } from '../data/efetivoOficial';
 import { OPERACAO_RECURSOS_MUNICIPIOS } from '../data/operacaoAmazonasData';
 import { findCoordinates } from '../utils/spreadsheetParser';
+import { supabase } from './supabaseClient';
 
 const LOCAL_STORAGE_BACKUP_PREFIX = 'cbmam_map_supabase_backup_';
 
@@ -53,11 +54,8 @@ export function buildSupabaseRecursosArray() {
   });
 }
 
-/**
- * Converte a matriz canônica de 742 operacionais para a coluna `efetivo` do Supabase
- */
 export function buildSupabaseEfetivoArray() {
-  return getOficialEfetivoArray('diario');
+  return getOficialEfetivoArray('total');
 }
 
 const MAP_SYNC_API = '/api/map-sync';
@@ -85,7 +83,7 @@ export async function fetchAvailableDates() {
 }
 
 /**
- * Converte o array de efetivo de uma data do Supabase em tokens no mapa caso a data não tenha map_state explícito
+ * Converte o array de efetivo do Supabase em tokens no mapa
  */
 export function generateTokensFromEfetivo(efetivoList) {
   if (!Array.isArray(efetivoList) || efetivoList.length === 0) return null;
@@ -211,23 +209,27 @@ function generateTokensFromRecursos(recursosList) {
 }
 
 /**
- * Harmoniza o array de efetivo de qualquer relatório com os benchmarks oficiais
- * Garante que nunca apareçam dados zerados e que bata exatamente 742 operacionais
+ * Harmoniza o array de EFETIVO TOTAL com os benchmarks oficiais (espelha `consolidado` do projeto Relatório)
  */
-function harmonizeWithBenchmarks(efetivoArray) {
+export function harmonizeWithBenchmarks(efetivoArray) {
   const baseNormSet = new Set(BASES_TEMPORARIAS_LIST.map((b) => norm(b)));
   const efMap = new Map();
 
   if (Array.isArray(efetivoArray)) {
     efetivoArray.forEach((r) => {
-      if (!r?.mun) return;
+      const rawMun = r?.mun ?? r?.municipio;
+      if (!rawMun) return;
       const isBase =
         r.tipo === 'base' ||
-        norm(r.mun).includes('km 53') ||
+        norm(rawMun).includes('km 53') ||
         (r.tipo !== 'capital' &&
           r.tipo !== 'interior' &&
-          baseNormSet.has(norm(r.mun)));
-      efMap.set(`${isBase ? 'base' : 'mun'}:${norm(r.mun)}`, r);
+          baseNormSet.has(norm(rawMun)));
+      const canKey =
+        isBase && norm(rawMun).includes('km 53')
+          ? norm('Autazes Posto Km 53')
+          : norm(rawMun);
+      efMap.set(`${isBase ? 'base' : 'mun'}:${canKey}`, r);
     });
   }
 
@@ -240,41 +242,50 @@ function harmonizeWithBenchmarks(efetivoArray) {
     const raw = efMap.get(key);
     const bm = BENCHMARK_MUNICIPIOS_OPERACIONAL[nome] || {};
     const bm_perm = BENCHMARK_PERMANENTE_CBMAM[nome] || 0;
+    const isCustom = !!raw?._custom;
 
     const cbmam = Number(
-      raw?._custom
-        ? (raw.cbmam ?? raw.serv_ord ?? bm_perm)
-        : raw?.cbmam || raw?.serv_ord || bm_perm
+      isCustom
+        ? (raw?.cbmam ?? raw?.serv_ord ?? raw?.servico ?? raw?.ord ?? bm_perm)
+        : raw?.cbmam || raw?.serv_ord || raw?.servico || raw?.ord || bm_perm
     );
     const serv_ord = cbmam;
     const opamv = Number(
-      raw?._custom ? (raw.opamv ?? bm.opamv ?? 0) : raw?.opamv || bm.opamv || 0
+      isCustom ? (raw?.opamv ?? 0) : raw?.opamv || bm.opamv || 0
     );
     const opam_ref = Number(
-      raw?._custom
-        ? (raw.opam_ref ?? bm.opam_ref ?? 0)
-        : raw?.opam_ref || bm.opam_ref || 0
+      isCustom ? (raw?.opam_ref ?? 0) : raw?.opam_ref || bm.opam_ref || 0
     );
+    const inc1 = Number(isCustom ? (raw?.inc1 ?? 0) : raw?.inc1 || 0);
+    const inc2 = Number(isCustom ? (raw?.inc2 ?? 0) : raw?.inc2 || 0);
+    const inc3 = Number(isCustom ? (raw?.inc3 ?? 0) : raw?.inc3 || 0);
+    const cbmsp = Number(isCustom ? (raw?.cbmsp ?? 0) : raw?.cbmsp || 0);
     const prevfogo = Number(
-      raw?._custom
-        ? (raw.prevfogo ?? bm.prevfogo ?? 0)
-        : raw?.prevfogo || bm.prevfogo || 0
+      isCustom ? (raw?.prevfogo ?? 0) : raw?.prevfogo || bm.prevfogo || 0
     );
-    const fn = Number(
-      raw?._custom ? (raw.fn ?? bm.fn ?? 0) : raw?.fn || bm.fn || 0
-    );
+    const fn = Number(isCustom ? (raw?.fn ?? 0) : raw?.fn || bm.fn || 0);
+    const marinha = Number(isCustom ? (raw?.marinha ?? 0) : raw?.marinha || 0);
+    const seg = Number(isCustom ? (raw?.seg ?? 0) : raw?.seg || 0);
     const brig_mun = Number(
-      raw?._custom
-        ? (raw.brig_mun ?? bm.brig_mun ?? 0)
-        : raw?.brig_mun || bm.brig_mun || 0
+      isCustom ? (raw?.brig_mun ?? 0) : raw?.brig_mun || bm.brig_mun || 0
     );
     const brig_semas = Number(
-      raw?._custom
-        ? (raw.brig_semas ?? bm.brig_semas ?? 0)
-        : raw?.brig_semas || bm.brig_semas || 0
+      isCustom ? (raw?.brig_semas ?? 0) : raw?.brig_semas || bm.brig_semas || 0
     );
-    // Total em atuação na operação (Col M da planilha oficial)
-    const total = opamv + opam_ref + prevfogo + fn + brig_mun + brig_semas;
+
+    const total =
+      opamv +
+      opam_ref +
+      inc1 +
+      inc2 +
+      inc3 +
+      cbmsp +
+      prevfogo +
+      fn +
+      marinha +
+      seg +
+      brig_mun +
+      brig_semas;
 
     harmonized.push({
       mun: nome,
@@ -285,14 +296,18 @@ function harmonizeWithBenchmarks(efetivoArray) {
       cbmam,
       opamv,
       opam_ref,
+      inc1,
+      inc2,
+      inc3,
       prevfogo,
       fn,
-      marinha: 0,
-      cbmsp: 0,
+      marinha,
+      cbmsp,
+      seg,
       brig_mun,
       brig_semas,
       total,
-      _custom: !!raw?._custom,
+      _custom: isCustom,
     });
   });
 
@@ -301,88 +316,356 @@ function harmonizeWithBenchmarks(efetivoArray) {
     const key = `base:${norm(nome)}`;
     const raw = efMap.get(key);
     const bm = BENCHMARK_BASES_OPERACIONAL[nome] || {};
+    const isCustom = !!raw?._custom;
 
+    const cbmam = Number(isCustom ? (raw?.cbmam ?? raw?.serv_ord ?? 0) : 0);
     const opamv = Number(
-      raw?._custom ? (raw.opamv ?? bm.opamv ?? 0) : raw?.opamv || bm.opamv || 0
+      isCustom ? (raw?.opamv ?? 0) : raw?.opamv || bm.opamv || 0
     );
     const opam_ref = Number(
-      raw?._custom
-        ? (raw.opam_ref ?? bm.opam_ref ?? 0)
-        : raw?.opam_ref || bm.opam_ref || 0
+      isCustom ? (raw?.opam_ref ?? 0) : raw?.opam_ref || bm.opam_ref || 0
     );
+    const inc1 = Number(isCustom ? (raw?.inc1 ?? 0) : raw?.inc1 || 0);
+    const inc2 = Number(isCustom ? (raw?.inc2 ?? 0) : raw?.inc2 || 0);
+    const inc3 = Number(isCustom ? (raw?.inc3 ?? 0) : raw?.inc3 || 0);
+    const cbmsp = Number(isCustom ? (raw?.cbmsp ?? 0) : raw?.cbmsp || 0);
     const prevfogo = Number(
-      raw?._custom
-        ? (raw.prevfogo ?? bm.prevfogo ?? 0)
-        : raw?.prevfogo || bm.prevfogo || 0
+      isCustom ? (raw?.prevfogo ?? 0) : raw?.prevfogo || bm.prevfogo || 0
     );
-    const fn = Number(
-      raw?._custom ? (raw.fn ?? bm.fn ?? 0) : raw?.fn || bm.fn || 0
-    );
+    const fn = Number(isCustom ? (raw?.fn ?? 0) : raw?.fn || bm.fn || 0);
+    const marinha = Number(isCustom ? (raw?.marinha ?? 0) : raw?.marinha || 0);
+    const seg = Number(isCustom ? (raw?.seg ?? 0) : raw?.seg || 0);
     const brig_mun = Number(
-      raw?._custom
-        ? (raw.brig_mun ?? bm.brig_mun ?? 0)
-        : raw?.brig_mun || bm.brig_mun || 0
+      isCustom ? (raw?.brig_mun ?? 0) : raw?.brig_mun || bm.brig_mun || 0
     );
     const brig_semas = Number(
-      raw?._custom
-        ? (raw.brig_semas ?? bm.brig_semas ?? 0)
-        : raw?.brig_semas || bm.brig_semas || 0
+      isCustom ? (raw?.brig_semas ?? 0) : raw?.brig_semas || bm.brig_semas || 0
     );
-    // Total em atuação na base (Col M da planilha oficial)
-    const total = opamv + opam_ref + prevfogo + fn + brig_mun + brig_semas;
+
+    const total =
+      cbmam +
+      opamv +
+      opam_ref +
+      inc1 +
+      inc2 +
+      inc3 +
+      cbmsp +
+      prevfogo +
+      fn +
+      marinha +
+      seg +
+      brig_mun +
+      brig_semas;
 
     harmonized.push({
       mun: nome,
       tipo: 'base',
-      serv_ord: 0,
-      ord: 0,
-      servico: 0,
-      cbmam: 0,
+      serv_ord: cbmam,
+      ord: cbmam,
+      servico: cbmam,
+      cbmam,
       opamv,
       opam_ref,
+      inc1,
+      inc2,
+      inc3,
       prevfogo,
       fn,
-      marinha: 0,
-      cbmsp: 0,
+      marinha,
+      cbmsp,
+      seg,
       brig_mun,
       brig_semas,
       total,
-      _custom: !!raw?._custom,
+      _custom: isCustom,
     });
   });
 
   return harmonized;
 }
 
+function getRowNum(r, ...keys) {
+  if (!r) return 0;
+  for (const k of keys) {
+    if (r[k] !== undefined && r[k] !== null && r[k] !== '') {
+      const n = Number(r[k]);
+      if (!Number.isNaN(n)) return Math.max(0, n);
+    }
+  }
+  return 0;
+}
+
 /**
- * Busca o estado do mapa para uma data específica (ou o mais recente oficial se omitido)
- * Fonte: Supabase (persiste edições manuais do usuário em produção)
+ * Normaliza estritamente o EFETIVO DIÁRIO (Inserção) sem aplicar nenhum fallback de Efetivo Total/Permanente.
+ * Espelha 100% os números da aba Inserção e Efetivo Diário do projeto Relatório.
+ */
+export function normalizeEfetivoDiario(efetivoArray) {
+  const baseNormSet = new Set(BASES_TEMPORARIAS_LIST.map((b) => norm(b)));
+  const efMap = new Map();
+
+  if (Array.isArray(efetivoArray)) {
+    efetivoArray.forEach((r) => {
+      const rawMun = r?.mun ?? r?.municipio;
+      if (!rawMun) return;
+      const isBase =
+        r.tipo === 'base' ||
+        norm(rawMun).includes('km 53') ||
+        (r.tipo !== 'capital' &&
+          r.tipo !== 'interior' &&
+          baseNormSet.has(norm(rawMun)));
+      const canKey =
+        isBase && norm(rawMun).includes('km 53')
+          ? norm('Autazes Posto Km 53')
+          : norm(rawMun);
+      efMap.set(`${isBase ? 'base' : 'mun'}:${canKey}`, r);
+    });
+  }
+
+  const buildDailyRow = (raw, nome, tipo) => {
+    const cbmam = getRowNum(raw, 'cbmam', 'serv_ord', 'servico', 'ord');
+    const opamv = getRowNum(raw, 'opamv');
+    const opam_ref = getRowNum(raw, 'opam_ref');
+    const inc1 = getRowNum(raw, 'inc1', 'inc_1');
+    const inc2 = getRowNum(raw, 'inc2', 'inc_2');
+    const inc3 = getRowNum(raw, 'inc3', 'inc_3');
+    const cbmsp = getRowNum(raw, 'cbmsp');
+    const prevfogo = getRowNum(raw, 'prevfogo');
+    const fn = getRowNum(raw, 'fn');
+    const marinha = getRowNum(raw, 'marinha', 'icmbio');
+    const seg = getRowNum(raw, 'seg', 'sec');
+
+    const hasBrigSub =
+      raw &&
+      (raw.brig_mun !== undefined ||
+        raw.brig_semas !== undefined ||
+        raw.brig_sema !== undefined);
+    const brig_semas = getRowNum(raw, 'brig_semas', 'brig_sema');
+    const brig_mun = hasBrigSub
+      ? getRowNum(raw, 'brig_mun')
+      : getRowNum(raw, 'brig');
+
+    const total =
+      cbmam +
+      seg +
+      opamv +
+      opam_ref +
+      inc1 +
+      inc2 +
+      inc3 +
+      cbmsp +
+      prevfogo +
+      fn +
+      marinha +
+      brig_mun +
+      brig_semas;
+
+    return {
+      mun: nome,
+      tipo,
+      serv_ord: cbmam,
+      ord: cbmam,
+      servico: cbmam,
+      cbmam,
+      opamv,
+      opam_ref,
+      inc1,
+      inc2,
+      inc3,
+      prevfogo,
+      fn,
+      marinha,
+      cbmsp,
+      seg,
+      brig: brig_mun + brig_semas,
+      brig_mun,
+      brig_semas,
+      total,
+      _custom: true,
+    };
+  };
+
+  const out = [];
+  const addedKeys = new Set();
+
+  MUNICIPIOS_POLO_LIST.forEach((nome) => {
+    const tipo = nome === 'Manaus' ? 'capital' : 'interior';
+    const key = `mun:${norm(nome)}`;
+    addedKeys.add(key);
+    out.push(buildDailyRow(efMap.get(key), nome, tipo));
+  });
+
+  BASES_TEMPORARIAS_LIST.forEach((nome) => {
+    const key = `base:${norm(nome)}`;
+    addedKeys.add(key);
+    out.push(buildDailyRow(efMap.get(key), nome, 'base'));
+  });
+
+  // Inclui eventuais municípios/bases extras adicionados na Inserção que possuam efetivo > 0
+  for (const [key, raw] of efMap.entries()) {
+    if (addedKeys.has(key)) continue;
+    const isBase = key.startsWith('base:');
+    const row = buildDailyRow(
+      raw,
+      raw.mun || raw.municipio,
+      isBase ? 'base' : 'interior'
+    );
+    if (row.total > 0) {
+      out.push(row);
+    }
+  }
+
+  return out;
+}
+
+function isTotalMatrixClient(rows) {
+  if (!Array.isArray(rows) || rows.length === 0) return false;
+  const manaus = rows.find(
+    (r) => norm(r?.mun ?? r?.municipio) === 'manaus' && r?.tipo !== 'base'
+  );
+  if (!manaus) return false;
+  const cbmam = Number(
+    manaus.cbmam ?? manaus.serv_ord ?? manaus.ord ?? manaus.servico ?? 0
+  );
+  const tot =
+    manaus.total !== undefined && manaus.total !== null
+      ? Number(manaus.total)
+      : null;
+  return (
+    (cbmam >= 400 && tot !== null && tot < cbmam) ||
+    (manaus._custom === false && cbmam >= 400)
+  );
+}
+
+/**
+ * Fallback direto via cliente Supabase caso `/api/map-sync` não responda
+ */
+async function fetchDirectFromSupabase(targetDate = null) {
+  let query = supabase
+    .from('daily_reports')
+    .select(
+      'id, report_date, shift, notes, efetivo, recursos, version, updated_at'
+    )
+    .order('report_date', { ascending: false })
+    .order('updated_at', { ascending: false })
+    .limit(25);
+
+  if (targetDate) {
+    query = query.lte('report_date', targetDate);
+  }
+
+  const [{ data: rows }, { data: rd }] = await Promise.all([
+    query,
+    supabase
+      .from('report_data')
+      .select('id, data, updated_at')
+      .eq('id', 1)
+      .maybeSingle(),
+  ]);
+
+  const list = rows || [];
+  const report = targetDate
+    ? list.find((r) => r.report_date === targetDate) || list[0]
+    : list[0];
+
+  const rdEfetivo = Array.isArray(rd?.data?.efetivo_total)
+    ? rd.data.efetivo_total
+    : Array.isArray(rd?.data?.efetivo)
+      ? rd.data.efetivo
+      : null;
+
+  const totalRow = list.find(
+    (r) => Array.isArray(r.efetivo) && isTotalMatrixClient(r.efetivo)
+  );
+  const rawTotal = totalRow?.efetivo || rdEfetivo || null;
+
+  let rawDiario = [];
+  let dailyDate = report?.report_date || targetDate;
+  for (const r of list) {
+    let nObj = {};
+    try {
+      nObj = typeof r.notes === 'string' ? JSON.parse(r.notes) : r.notes || {};
+    } catch {
+      nObj = {};
+    }
+    if (
+      Array.isArray(nObj.efetivo_insercao) &&
+      nObj.efetivo_insercao.length > 0
+    ) {
+      rawDiario = nObj.efetivo_insercao;
+      dailyDate = r.report_date;
+      break;
+    }
+    if (
+      !nObj.map_state &&
+      Array.isArray(r.efetivo) &&
+      r.efetivo.length > 5 &&
+      !isTotalMatrixClient(r.efetivo)
+    ) {
+      rawDiario = r.efetivo;
+      dailyDate = r.report_date;
+      break;
+    }
+  }
+
+  return {
+    report,
+    efetivoTotal: rawTotal,
+    efetivoDiario: rawDiario,
+    dailyReportDate: dailyDate,
+  };
+}
+
+/**
+ * Busca o estado do mapa + ambos os canais de efetivo (Total e Diário) no Supabase
  */
 export async function fetchRemoteMapState(targetDate = null) {
   try {
-    const url = targetDate
-      ? `${MAP_SYNC_API}?action=state&date=${encodeURIComponent(targetDate)}`
-      : `${MAP_SYNC_API}?action=state`;
+    let report = null;
+    let rawTotal = null;
+    let rawDiario = [];
+    let dailyReportDate = null;
 
-    const resp = await fetch(url, { cache: 'no-store' });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}`);
+    try {
+      const url = targetDate
+        ? `${MAP_SYNC_API}?action=state&date=${encodeURIComponent(targetDate)}`
+        : `${MAP_SYNC_API}?action=state`;
+
+      const resp = await fetch(url, { cache: 'no-store' });
+      const contentType = resp.headers.get('content-type') || '';
+      if (!resp.ok || !contentType.includes('application/json')) {
+        throw new Error(`HTTP ${resp.status}`);
+      }
+      const json = await resp.json();
+      if (!json.ok) {
+        throw new Error(json.error || 'Erro ao carregar estado do banco');
+      }
+      report = json.report;
+      rawTotal = json.efetivoTotal || report?.efetivo || null;
+      rawDiario = Array.isArray(json.efetivoDiario) ? json.efetivoDiario : [];
+      dailyReportDate = json.dailyReportDate || report?.report_date || null;
+    } catch {
+      const direct = await fetchDirectFromSupabase(targetDate);
+      report = direct.report;
+      rawTotal = direct.efetivoTotal;
+      rawDiario = direct.efetivoDiario;
+      dailyReportDate = direct.dailyReportDate;
     }
 
-    const json = await resp.json();
-    if (!json.ok) {
-      throw new Error(json.error || 'Erro ao carregar estado do banco');
-    }
-
-    const report = json.report;
+    const finalEfetivoTotal = harmonizeWithBenchmarks(rawTotal);
+    const finalEfetivoDiario = normalizeEfetivoDiario(rawDiario);
 
     if (!report) {
-      const fallbackEfetivo = getOficialEfetivoArray('diario');
       return {
         ok: true,
         reportDate: targetDate || new Date().toISOString().split('T')[0],
-        tokens: generateTokensFromEfetivo(fallbackEfetivo),
-        efetivo: fallbackEfetivo,
+        dailyReportDate:
+          dailyReportDate ||
+          targetDate ||
+          new Date().toISOString().split('T')[0],
+        tokens: generateTokensFromEfetivo(finalEfetivoTotal),
+        efetivo: finalEfetivoTotal,
+        efetivoTotal: finalEfetivoTotal,
+        efetivoDiario: finalEfetivoDiario,
         muniStatuses: null,
         muniNotes: null,
       };
@@ -404,15 +687,12 @@ export async function fetchRemoteMapState(targetDate = null) {
       }
     }
 
-    // Harmoniza o efetivo com os 742 operacionais canônicos
-    const finalEfetivo = harmonizeWithBenchmarks(report.efetivo);
-
     let tokens = mapState?.tokens || null;
-    let muniStatuses = mapState?.muniStatuses || null;
-    let muniNotes = mapState?.muniNotes || null;
+    const muniStatuses = mapState?.muniStatuses || null;
+    const muniNotes = mapState?.muniNotes || null;
 
     if (!tokens || tokens.length === 0) {
-      const efTokens = generateTokensFromEfetivo(finalEfetivo) || [];
+      const efTokens = generateTokensFromEfetivo(finalEfetivoTotal) || [];
       const recTokens =
         Array.isArray(report.recursos) && report.recursos.length > 0
           ? generateTokensFromRecursos(report.recursos)
@@ -426,23 +706,30 @@ export async function fetchRemoteMapState(targetDate = null) {
       source: 'api-map-sync',
       reportId: report.id,
       reportDate: report.report_date,
+      dailyReportDate: dailyReportDate || report.report_date,
       shift: report.shift,
       hasMapState: !!mapState,
       tokens,
       muniStatuses,
       muniNotes,
-      efetivo: finalEfetivo,
+      efetivo: finalEfetivoTotal,
+      efetivoTotal: finalEfetivoTotal,
+      efetivoDiario: finalEfetivoDiario,
       recursos: report.recursos || null,
       updatedAt: mapState?.updatedAt || report.updated_at,
     };
   } catch (err) {
     console.warn('[MapSync] Aviso na comunicação com o banco:', err);
-    const fallbackEfetivo = getOficialEfetivoArray('diario');
+    const fallbackTotal = getOficialEfetivoArray('total');
+    const fallbackDiario = normalizeEfetivoDiario([]);
     return {
       ok: true,
       reportDate: targetDate || new Date().toISOString().split('T')[0],
-      tokens: generateTokensFromEfetivo(fallbackEfetivo),
-      efetivo: fallbackEfetivo,
+      dailyReportDate: targetDate || new Date().toISOString().split('T')[0],
+      tokens: generateTokensFromEfetivo(fallbackTotal),
+      efetivo: fallbackTotal,
+      efetivoTotal: fallbackTotal,
+      efetivoDiario: fallbackDiario,
       muniStatuses: null,
       muniNotes: null,
     };
@@ -465,7 +752,6 @@ export async function saveRemoteMapState({
   const finalDate = targetDate || new Date().toISOString().split('T')[0];
   const updatedAt = new Date().toISOString();
 
-  // 1. Gravar no armazenamento local persistente vinculado à data
   try {
     localStorage.setItem(
       `${LOCAL_STORAGE_BACKUP_PREFIX}${finalDate}`,
@@ -480,7 +766,6 @@ export async function saveRemoteMapState({
     // ignore local storage backup failure
   }
 
-  // 2. Persistência no Supabase via rota segura server-side (/api/map-sync)
   try {
     const resp = await fetch(MAP_SYNC_API, {
       method: 'POST',
@@ -527,15 +812,20 @@ export async function saveRemoteMapState({
 }
 
 /**
- * Salva diretamente o array de efetivo na tabela daily_reports do Supabase via /api/map-sync
+ * Salva o array de efetivo no canal correspondente ('total' ou 'diario') via /api/map-sync
  */
-export async function saveRemoteEfetivo(reportDate, newEfetivo) {
+export async function saveRemoteEfetivo(
+  reportDate,
+  newEfetivo,
+  mode = 'total'
+) {
   try {
     const resp = await fetch(MAP_SYNC_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'saveEfetivo',
+        mode: mode === 'diario' ? 'diario' : 'total',
         reportDate: reportDate || new Date().toISOString().split('T')[0],
         efetivo: newEfetivo,
       }),
@@ -551,6 +841,7 @@ export async function saveRemoteEfetivo(reportDate, newEfetivo) {
 
     return {
       ok: true,
+      mode: json.mode || mode,
       reportId: json.reportId,
       reportDate: json.reportDate,
       updatedAt: json.updatedAt,

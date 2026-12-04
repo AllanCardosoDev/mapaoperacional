@@ -19,6 +19,8 @@ import {
   saveRemoteMapState,
   saveRemoteEfetivo,
   generateTokensFromEfetivo,
+  harmonizeWithBenchmarks,
+  normalizeEfetivoDiario,
 } from './services/mapSyncService';
 import { supabase } from './services/supabaseClient';
 import { getOficialEfetivoArray, norm } from './data/efetivoOficial';
@@ -193,13 +195,49 @@ export default function App() {
   const [showAeronavesModal, setShowAeronavesModal] = useState(false);
 
   const [selectedDate, setSelectedDate] = useState(null);
-  const [dbEfetivo, setDbEfetivo] = useState(() =>
-    getOficialEfetivoArray('diario')
+  const [dailyReportDate, setDailyReportDate] = useState(null);
+  const [efetivoMode, setEfetivoMode] = useState(() => {
+    try {
+      const saved = localStorage.getItem('cbmam_efetivo_mode_v1');
+      if (saved === 'diario' || saved === 'total') return saved;
+    } catch {
+      // ignore
+    }
+    return 'total';
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('cbmam_efetivo_mode_v1', efetivoMode);
+    } catch {
+      // ignore
+    }
+  }, [efetivoMode]);
+
+  const [dbEfetivoTotal, setDbEfetivoTotal] = useState(() =>
+    getOficialEfetivoArray('total')
   );
+  const [dbEfetivoDiario, setDbEfetivoDiario] = useState(() =>
+    normalizeEfetivoDiario([])
+  );
+  const dbEfetivo = useMemo(
+    () => (efetivoMode === 'diario' ? dbEfetivoDiario : dbEfetivoTotal),
+    [efetivoMode, dbEfetivoDiario, dbEfetivoTotal]
+  );
+
+  const efetivoSummaryCounts = useMemo(() => {
+    const sumTot = (list) =>
+      (list || []).reduce((acc, r) => acc + (Number(r.total) || 0), 0);
+    return {
+      total: sumTot(dbEfetivoTotal),
+      diario: sumTot(dbEfetivoDiario),
+    };
+  }, [dbEfetivoTotal, dbEfetivoDiario]);
+
   const [dbRecursos, setDbRecursos] = useState(null);
   const isInitialMount = useRef(true);
 
-  // 1. CARGA INICIAL DO SUPABASE: Carrega automaticamente o relatório mais recente salvo no banco de dados (mesmo do sistema de relatórios)
+  // 1. CARGA INICIAL DO SUPABASE: Carrega automaticamente Efetivo Total e Efetivo Diário do banco compartilhado
   useEffect(() => {
     let active = true;
     async function loadCloudState() {
@@ -209,7 +247,11 @@ export default function App() {
 
         if (remote.ok) {
           if (remote.reportDate) setSelectedDate(remote.reportDate);
-          if (remote.efetivo) setDbEfetivo(remote.efetivo);
+          if (remote.dailyReportDate)
+            setDailyReportDate(remote.dailyReportDate);
+          if (remote.efetivoTotal) setDbEfetivoTotal(remote.efetivoTotal);
+          else if (remote.efetivo) setDbEfetivoTotal(remote.efetivo);
+          if (remote.efetivoDiario) setDbEfetivoDiario(remote.efetivoDiario);
           if (remote.recursos) setDbRecursos(remote.recursos);
           if (Array.isArray(remote.tokens) && remote.tokens.length > 0) {
             setTokens(remote.tokens);
@@ -297,26 +339,36 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [tokens, muniStatuses, muniNotes, selectedDate]);
 
-  // 3. SINCRONIZAÇÃO EM TEMPO REAL: Escuta alterações feitas no sistema de Relatórios (ou por outros usuários)
+  // 3. SINCRONIZAÇÃO EM TEMPO REAL: Escuta alterações feitas no sistema de Relatórios (Inserção Diária ou Efetivo Total)
   useEffect(() => {
+    const reloadRemote = async () => {
+      const remote = await fetchRemoteMapState(null);
+      if (remote.ok) {
+        if (remote.reportDate) setSelectedDate(remote.reportDate);
+        if (remote.dailyReportDate) setDailyReportDate(remote.dailyReportDate);
+        if (remote.efetivoTotal) setDbEfetivoTotal(remote.efetivoTotal);
+        else if (remote.efetivo) setDbEfetivoTotal(remote.efetivo);
+        if (remote.efetivoDiario) setDbEfetivoDiario(remote.efetivoDiario);
+        if (remote.recursos) setDbRecursos(remote.recursos);
+        if (Array.isArray(remote.tokens) && remote.tokens.length > 0) {
+          setTokens(remote.tokens);
+        }
+        if (remote.muniStatuses) setMuniStatuses(remote.muniStatuses);
+        if (remote.muniNotes) setMuniNotes(remote.muniNotes);
+      }
+    };
+
     const channel = supabase
       .channel('daily_reports_realtime_sync')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'daily_reports' },
-        async () => {
-          const remote = await fetchRemoteMapState(null);
-          if (remote.ok) {
-            if (remote.reportDate) setSelectedDate(remote.reportDate);
-            if (remote.efetivo) setDbEfetivo(remote.efetivo);
-            if (remote.recursos) setDbRecursos(remote.recursos);
-            if (Array.isArray(remote.tokens) && remote.tokens.length > 0) {
-              setTokens(remote.tokens);
-            }
-            if (remote.muniStatuses) setMuniStatuses(remote.muniStatuses);
-            if (remote.muniNotes) setMuniNotes(remote.muniNotes);
-          }
-        }
+        reloadRemote
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'report_data' },
+        reloadRemote
       )
       .subscribe();
 
@@ -386,12 +438,28 @@ export default function App() {
     if (Array.isArray(dbEfetivo) && dbEfetivo.length > 0) {
       dbEfetivo.forEach((r) => {
         const ef =
-          Number(r.opamv || 0) +
-          Number(r.opam_ref || 0) +
-          Number(r.prevfogo || 0) +
-          Number(r.fn || 0) +
-          Number(r.brig_mun || 0) +
-          Number(r.brig_semas || 0);
+          efetivoMode === 'diario'
+            ? Number(r.total) ||
+              Number(r.cbmam || 0) +
+                Number(r.opamv || 0) +
+                Number(r.opam_ref || 0) +
+                Number(r.inc1 || 0) +
+                Number(r.inc2 || 0) +
+                Number(r.inc3 || 0) +
+                Number(r.seg || 0) +
+                Number(r.cbmsp || 0) +
+                Number(r.marinha || 0) +
+                Number(r.prevfogo || 0) +
+                Number(r.fn || 0) +
+                Number(r.brig_mun || 0) +
+                Number(r.brig_semas || 0)
+            : Number(r.total) ||
+              Number(r.opamv || 0) +
+                Number(r.opam_ref || 0) +
+                Number(r.prevfogo || 0) +
+                Number(r.fn || 0) +
+                Number(r.brig_mun || 0) +
+                Number(r.brig_semas || 0);
         if (ef <= 0) return;
         const mName = resolveName(r.mun);
         if (!map.has(mName)) {
@@ -430,9 +498,9 @@ export default function App() {
     return Array.from(map.values()).sort(
       (a, b) => (b.efetivo || 0) - (a.efetivo || 0) || b.count - a.count
     );
-  }, [tokens, dbEfetivo]);
+  }, [tokens, dbEfetivo, efetivoMode]);
 
-  // Estatísticas e KPIs em tempo real por categoria (Militares CBMAM, Força Nacional, Prevfogo, Brigadistas)
+  // Estatísticas e KPIs em tempo real por categoria (respeitando Efetivo Diário vs Efetivo Total)
   const stats = useMemo(() => {
     let militares = 0;
     let svOrd = 0;
@@ -450,31 +518,60 @@ export default function App() {
     let fluvial = 0;
     let arcoFogo = 0;
 
-    // Se temos dbEfetivo do banco Supabase, os números de pessoal vêm diretamente do banco oficial
-    if (Array.isArray(dbEfetivo) && dbEfetivo.length > 0) {
+    const hasDbEfetivo = Array.isArray(dbEfetivo) && dbEfetivo.length > 0;
+
+    if (hasDbEfetivo) {
       dbEfetivo.forEach((r) => {
         const isCap = r.tipo === 'capital' || r.mun === 'Manaus';
-        const cbmamVal = Number(r.cbmam || 0);
+        const isBase = r.tipo === 'base';
+        const cbmamVal = Number(
+          r.cbmam ?? r.serv_ord ?? r.servico ?? r.ord ?? 0
+        );
         const op1 = Number(r.opamv || 0);
         const op2 = Number(r.opam_ref || 0);
-        const opMil = op1 + op2;
+        const incExtra =
+          Number(r.inc1 || 0) + Number(r.inc2 || 0) + Number(r.inc3 || 0);
+        const segVal = Number(r.seg || 0);
+        const extMil = Number(r.cbmsp || 0) + Number(r.marinha || 0);
+        const opMil = op1 + op2 + incExtra + segVal;
         const pf = Number(r.prevfogo || 0);
         const forcaNac = Number(r.fn || 0);
         const bMun = Number(r.brig_mun || 0);
         const bSema = Number(r.brig_semas || 0);
-        // Total em campo na operação
-        const rowTot = Number(r.total) || opMil + pf + forcaNac + bMun + bSema;
 
-        militares += opMil;
-        svOrd += cbmamVal;
-        opamExtra += opMil;
-        prevfogo += pf;
-        fn += forcaNac;
-        brigadistas += bMun;
-        brigadistasSema += bSema;
-
-        if (isCap) capital += rowTot;
-        else interior += rowTot;
+        if (efetivoMode === 'diario') {
+          const rowTot =
+            cbmamVal + opMil + extMil + pf + forcaNac + bMun + bSema;
+          militares += cbmamVal + opMil + extMil;
+          svOrd += cbmamVal;
+          opamExtra += opMil;
+          seg += segVal;
+          prevfogo += pf;
+          fn += forcaNac;
+          brigadistas += bMun;
+          brigadistasSema += bSema;
+          if (isCap) capital += rowTot;
+          else interior += rowTot;
+        } else {
+          const rowTot =
+            (isBase ? cbmamVal : 0) +
+            opMil +
+            extMil +
+            pf +
+            forcaNac +
+            bMun +
+            bSema;
+          militares += opMil + extMil;
+          svOrd += cbmamVal;
+          opamExtra += opMil;
+          seg += segVal;
+          prevfogo += pf;
+          fn += forcaNac;
+          brigadistas += bMun;
+          brigadistasSema += bSema;
+          if (isCap) capital += rowTot;
+          else interior += rowTot;
+        }
       });
     }
 
@@ -558,19 +655,22 @@ export default function App() {
     const totalEfetivo = militares + prevfogo + fn + totalBrigadistas;
 
     return {
-      militares: militares || 85,
-      svOrd: svOrd || 0,
-      opamExtra: opamExtra || 85,
+      efetivoMode,
+      militares: hasDbEfetivo ? militares : militares || 85,
+      svOrd: hasDbEfetivo ? svOrd : svOrd || 0,
+      opamExtra: hasDbEfetivo ? opamExtra : opamExtra || 85,
       seg,
-      brigadistas: brigadistas || 222,
+      brigadistas: hasDbEfetivo ? brigadistas : brigadistas || 222,
       brigadistasGerais: brigadistas,
-      prevfogo: prevfogo || 247,
-      fn: fn || 35,
-      brigadistasSema: brigadistasSema || 153,
-      totalBrigadistas: totalBrigadistas || 375,
-      totalEfetivo: totalEfetivo || 742,
-      capital: capital || 105,
-      interior: interior || 637,
+      prevfogo: hasDbEfetivo ? prevfogo : prevfogo || 247,
+      fn: hasDbEfetivo ? fn : fn || 35,
+      brigadistasSema: hasDbEfetivo ? brigadistasSema : brigadistasSema || 153,
+      totalBrigadistas: hasDbEfetivo
+        ? totalBrigadistas
+        : totalBrigadistas || 375,
+      totalEfetivo: hasDbEfetivo ? totalEfetivo : totalEfetivo || 742,
+      capital: hasDbEfetivo ? capital : capital || 105,
+      interior: hasDbEfetivo ? interior : interior || 637,
       focosCombate: 14,
       asaFixa: asaFixa || 7,
       rotativa: rotativa || 3,
@@ -578,7 +678,7 @@ export default function App() {
       fluvial: fluvial || 1,
       arcoFogo,
     };
-  }, [tokens, dbEfetivo]);
+  }, [tokens, dbEfetivo, efetivoMode]);
 
   // Início do Drag a partir da Barra Lateral
   const handleDragStartToken = (e, tokenInfo) => {
@@ -786,34 +886,44 @@ export default function App() {
     }
   };
 
-  // Ação: Salvar Efetivo modificado diretamente no Supabase daily_reports
-  const handleSaveEfetivo = async (newEfetivo) => {
-    const targetDate = selectedDate || new Date().toISOString().split('T')[0];
-    const res = await saveRemoteEfetivo(targetDate, newEfetivo);
+  // Ação: Salvar Efetivo modificado diretamente no canal correspondente ('total' ou 'diario')
+  const handleSaveEfetivo = async (newEfetivo, modeOverride = null) => {
+    const targetMode = modeOverride || efetivoMode;
+    const targetDate =
+      (targetMode === 'diario'
+        ? dailyReportDate || selectedDate
+        : selectedDate) || new Date().toISOString().split('T')[0];
+    const res = await saveRemoteEfetivo(targetDate, newEfetivo, targetMode);
     if (res.ok) {
-      setDbEfetivo(newEfetivo);
-      const efTokens = generateTokensFromEfetivo(newEfetivo);
-      if (efTokens && efTokens.length > 0) {
-        setTokens((prev) => {
-          const vtrs = prev.filter(
-            (t) =>
-              ![
-                'serv_ord',
-                'efetivo_militar',
-                'efetivo',
-                'efetivo_opam',
-                'prevfogo',
-                'efetivo_prevfogo',
-                'fn',
-                'efetivo_fn',
-                'brigadista',
-                'efetivo_brigadista',
-                'brigadista_sema',
-                'efetivo_brigadista_sema',
-              ].includes(t.type)
-          );
-          return [...vtrs, ...efTokens];
-        });
+      if (targetMode === 'diario') {
+        const normDaily = normalizeEfetivoDiario(newEfetivo);
+        setDbEfetivoDiario(normDaily);
+      } else {
+        const normTot = harmonizeWithBenchmarks(newEfetivo);
+        setDbEfetivoTotal(normTot);
+        const efTokens = generateTokensFromEfetivo(normTot);
+        if (efTokens && efTokens.length > 0) {
+          setTokens((prev) => {
+            const vtrs = prev.filter(
+              (t) =>
+                ![
+                  'serv_ord',
+                  'efetivo_militar',
+                  'efetivo',
+                  'efetivo_opam',
+                  'prevfogo',
+                  'efetivo_prevfogo',
+                  'fn',
+                  'efetivo_fn',
+                  'brigadista',
+                  'efetivo_brigadista',
+                  'brigadista_sema',
+                  'efetivo_brigadista_sema',
+                ].includes(t.type)
+            );
+            return [...vtrs, ...efTokens];
+          });
+        }
       }
     }
     return res;
@@ -852,7 +962,13 @@ export default function App() {
       {isBriefingMode ? (
         <BriefingOverlay
           stats={stats}
-          selectedDate={selectedDate}
+          selectedDate={
+            efetivoMode === 'diario'
+              ? dailyReportDate || selectedDate
+              : selectedDate
+          }
+          efetivoMode={efetivoMode}
+          onChangeEfetivoMode={setEfetivoMode}
           mapTheme={mapTheme}
           onChangeMapTheme={setMapTheme}
           onExportImage={handleExportImage}
@@ -861,6 +977,9 @@ export default function App() {
       ) : (
         <Header
           stats={stats}
+          efetivoMode={efetivoMode}
+          onChangeEfetivoMode={setEfetivoMode}
+          efetivoSummaryCounts={efetivoSummaryCounts}
           showEfetivo={showEfetivo}
           onToggleShowEfetivo={() => setShowEfetivo(!showEfetivo)}
           showViaturas={showViaturas}
@@ -893,7 +1012,11 @@ export default function App() {
           onOpenAeronaves={() => setShowAeronavesModal(true)}
           isHeaderOpen={isHeaderOpen}
           onToggleHeader={() => setIsHeaderOpen(!isHeaderOpen)}
-          selectedDate={selectedDate}
+          selectedDate={
+            efetivoMode === 'diario'
+              ? dailyReportDate || selectedDate
+              : selectedDate
+          }
         />
       )}
 
@@ -921,6 +1044,7 @@ export default function App() {
         <OperationalMap
           placedTokens={tokens}
           dbEfetivo={dbEfetivo}
+          efetivoMode={efetivoMode}
           selectedMuniName={selectedMuniName}
           onSelectMuni={setSelectedMuniName}
           onDropToken={handleDropToken}
@@ -958,6 +1082,7 @@ export default function App() {
               onClose={() => setSelectedMuniName(null)}
               dbEfetivo={dbEfetivo}
               dbRecursos={dbRecursos}
+              efetivoMode={efetivoMode}
             />
           </Suspense>
         )}
@@ -979,8 +1104,16 @@ export default function App() {
           <RelatorioOficialModal
             tokens={tokens}
             dbEfetivo={dbEfetivo}
+            dbEfetivoTotal={dbEfetivoTotal}
+            dbEfetivoDiario={dbEfetivoDiario}
+            efetivoMode={efetivoMode}
+            onChangeEfetivoMode={setEfetivoMode}
             dbRecursos={dbRecursos}
-            reportDate={selectedDate}
+            reportDate={
+              efetivoMode === 'diario'
+                ? dailyReportDate || selectedDate
+                : selectedDate
+            }
             stats={stats}
             muniStatuses={muniStatuses}
             muniNotes={muniNotes}
@@ -996,7 +1129,15 @@ export default function App() {
           <EfetivoModal
             onClose={() => setShowEfetivoModal(false)}
             dbEfetivo={dbEfetivo}
-            reportDate={selectedDate}
+            dbEfetivoTotal={dbEfetivoTotal}
+            dbEfetivoDiario={dbEfetivoDiario}
+            efetivoMode={efetivoMode}
+            onChangeEfetivoMode={setEfetivoMode}
+            reportDate={
+              efetivoMode === 'diario'
+                ? dailyReportDate || selectedDate
+                : selectedDate
+            }
             initialEditMode={efetivoEditMode}
             onSaveEfetivo={handleSaveEfetivo}
             onSelectMuni={(name) => {

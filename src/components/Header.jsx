@@ -25,6 +25,7 @@ import {
   Tag,
   Monitor,
   Map as MapIcon,
+  Keyboard,
 } from 'lucide-react';
 
 function formatRefDate(dateStr) {
@@ -38,6 +39,9 @@ function formatRefDate(dateStr) {
 
 export function Header({
   stats,
+  efetivoMode = 'total',
+  onChangeEfetivoMode = () => {},
+  efetivoSummaryCounts = { total: 0, diario: 0 },
   showEfetivo = true,
   onToggleShowEfetivo,
   showViaturas = false,
@@ -57,6 +61,9 @@ export function Header({
   onClearMap,
   onToggleFullscreen,
   onEnterBriefingMode,
+  onOpenShortcuts,
+  onSyncNow: _onSyncNow,
+  syncStatus: _syncStatus = 'synced',
   isSidebarOpen,
   onToggleSidebar,
   onOpenEfetivo,
@@ -175,25 +182,42 @@ export function Header({
 
       {/* 2. PODS EXECUTIVOS 100% DINÂMICOS */}
       <div className="header-stats-hub">
-        {/* POD 1: EM ATUAÇÃO NA OPERAÇÃO */}
+        {/* POD 1: EM ATUAÇÃO NA OPERAÇÃO / EFETIVO DIÁRIO */}
         <div
           className="exec-kpi-pod pod-gold"
           onClick={onOpenEfetivo}
-          title={`Efetivo em atuação: ${totalEfetivo} (${capital} Capital / ${interior} Interior) • Efetivo CBMAM nos Polos: ${svOrd}`}
+          title={
+            efetivoMode === 'diario'
+              ? `Efetivo Diário (Inserção): ${totalEfetivo} no dia (${capital} Capital / ${interior} Interior) • ${svOrd} CBMAM Ordinário`
+              : `Efetivo Total em atuação: ${totalEfetivo} (${capital} Capital / ${interior} Interior) • Efetivo CBMAM nos Polos: ${svOrd}`
+          }
         >
           <div className="pod-icon-wrap">
             <Users size={15} color="#facc15" />
           </div>
           <div className="pod-body">
             <div className="pod-top-row">
-              <span className="pod-label">EM ATUAÇÃO</span>
+              <span className="pod-label">
+                {efetivoMode === 'diario'
+                  ? 'EFETIVO DIÁRIO'
+                  : 'EM ATUAÇÃO (TOTAL)'}
+              </span>
               <span className="pod-badge">{svOrd} CBMAM</span>
             </div>
             <div className="pod-value-row">
               <span className="pod-hero-number">{totalEfetivo}</span>
               <span className="pod-subdetail">
-                <b>{militares}</b> OPAM ({opamExtra}) • <b>{capital}</b> Cap /{' '}
-                <b>{interior}</b> Int
+                {efetivoMode === 'diario' ? (
+                  <>
+                    <b>{militares}</b> Mil. • <b>{capital}</b> Cap /{' '}
+                    <b>{interior}</b> Int
+                  </>
+                ) : (
+                  <>
+                    <b>{militares}</b> OPAM ({opamExtra}) • <b>{capital}</b> Cap
+                    / <b>{interior}</b> Int
+                  </>
+                )}
               </span>
             </div>
           </div>
@@ -250,6 +274,30 @@ export function Header({
 
       {/* 3. BARRA DE COMANDO EXECUTIVA ENXUTA */}
       <div className="header-actions">
+        {/* SELETOR EFETIVO TOTAL ⟷ EFETIVO DIÁRIO (INTEGRADO COM RELATÓRIO) */}
+        <div
+          className="efetivo-mode-switch"
+          role="group"
+          aria-label="Alternar entre Efetivo Total e Efetivo Diário"
+        >
+          <button
+            type="button"
+            className={`efetivo-mode-btn ${efetivoMode === 'total' ? 'active total' : ''}`}
+            onClick={() => onChangeEfetivoMode('total')}
+            title={`Visualizar Efetivo Total da Operação (${efetivoSummaryCounts?.total || 0} em atuação)`}
+          >
+            <span>Total</span>
+          </button>
+          <button
+            type="button"
+            className={`efetivo-mode-btn ${efetivoMode === 'diario' ? 'active diario' : ''}`}
+            onClick={() => onChangeEfetivoMode('diario')}
+            title={`Visualizar Efetivo Diário sincronizado com a aba Inserção do Relatório (${efetivoSummaryCounts?.diario || 0} no dia)`}
+          >
+            <span>Diário</span>
+          </button>
+        </div>
+
         <button
           className="btn-command btn-command-gold"
           onClick={onOpenEfetivo}
@@ -568,6 +616,24 @@ export function Header({
                   <div className="item-desc">Expandir janela do navegador</div>
                 </div>
               </button>
+
+              {onOpenShortcuts && (
+                <button
+                  className="dropdown-item"
+                  onClick={() => {
+                    onOpenShortcuts();
+                    setIsMenuOpen(false);
+                  }}
+                >
+                  <Keyboard size={14} color="#38bdf8" />
+                  <div>
+                    <div className="item-title">Atalhos de Teclado (?)</div>
+                    <div className="item-desc">
+                      Navegação rápida na Sala de Situação
+                    </div>
+                  </div>
+                </button>
+              )}
 
               <div className="dropdown-divider" />
 
