@@ -1,533 +1,913 @@
 <title>Mapa Operacional CBMAM</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: split-screen operational map + data card for emergency response command */
+/* Layout: dark operational command center with left sidebar + map */
 :root {
-  --bg: #DCECE6;
-  --bg-card: #FFFFFF;
-  --fg: #1E293B;
-  --fg-muted: #64748B;
-  --header-green: #246B3A;
-  --header-border: #7BB686;
-  --accent-red: #D94E41;
-  --accent-yellow: #F6D83B;
-  --table-header: #3B5978;
-  --icon-dark: #1E3A5F;
-  --icon-green: #2E7D32;
-  --border-light: #E5E7EB;
-  --shadow: 0 4px 12px rgba(0,0,0,0.08);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0F172A;
-    --bg-card: #1E293B;
-    --fg: #F1F5F9;
-    --fg-muted: #94A3B8;
-    --header-green: #166534;
-    --header-border: #22C55E;
-    --accent-red: #EF4444;
-    --accent-yellow: #EAB308;
-    --table-header: #334155;
-    --icon-dark: #CBD5E1;
-    --icon-green: #4ADE80;
-    --border-light: #334155;
-    --shadow: 0 4px 12px rgba(0,0,0,0.3);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0F172A;
-  --bg-card: #1E293B;
-  --fg: #F1F5F9;
-  --fg-muted: #94A3B8;
-  --header-green: #166534;
-  --header-border: #22C55E;
-  --accent-red: #EF4444;
-  --accent-yellow: #EAB308;
-  --table-header: #334155;
-  --icon-dark: #CBD5E1;
-  --icon-green: #4ADE80;
-  --border-light: #334155;
-  --shadow: 0 4px 12px rgba(0,0,0,0.3);
-  color-scheme: dark;
+ --bg: #0A0F1A;
+ --bg-panel: #111927;
+ --bg-card: #182232;
+ --fg: #F1F5F9;
+ --fg-muted: #94A3B8;
+ --accent-red: #EF4444;
+ --accent-green: #22C55E;
+ --accent-blue: #38BDF8;
+ --accent-yellow: #FACC15;
+ --accent-orange: #F97316;
+ --border: #1E2D42;
+ --border-active: #38BDF8;
+ --header-bg: #070B12;
+ --table-header: #1E3A5F;
+ --shadow: 0 4px 24px rgba(0,0,0,0.4);
+ color-scheme: dark;
 }
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--fg);
-  font-family: 'Inter', system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  padding-left: max(16px, env(safe-area-inset-left, 0px));
-  padding-right: max(16px, env(safe-area-inset-right, 0px));
-  padding-block: 16px;
+ margin: 0;
+ background: var(--bg);
+ color: var(--fg);
+ font-family: 'Inter', system-ui, sans-serif;
+ font-size: 13px;
+ line-height: 1.5;
+ height: 100vh;
+ overflow: hidden;
+ display: flex;
+ flex-direction: column;
 }
+/* Header */
 .header-bar {
-  background: var(--header-green);
-  border: 2px solid var(--header-border);
-  border-radius: 12px;
-  padding: 14px 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+ background: var(--header-bg);
+ border-bottom: 1px solid var(--border);
+ padding: 10px 20px;
+ display: flex;
+ align-items: center;
+ gap: 14px;
+ flex-shrink: 0;
+ z-index: 30;
 }
-.header-bar svg { width: 24px; height: 24px; fill: #FFF; flex-shrink: 0; }
-.header-bar h1 {
-  margin: 0;
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 700;
-  font-size: 22px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #FFF;
+.header-emblem {
+ width: 36px;
+ height: 36px;
+ border-radius: 50%;
+ border: 2px solid #D4A017;
+ background: radial-gradient(circle, #246B3A 40%, #1A4D2B 100%);
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ flex-shrink: 0;
 }
+.header-emblem svg { width: 20px; height: 20px; fill: #D4A017; }
+.header-titles { display: flex; flex-direction: column; gap: 1px; }
+.header-title {
+ margin: 0;
+ font-family: 'Barlow Condensed', sans-serif;
+ font-weight: 700;
+ font-size: 18px;
+ letter-spacing: 0.08em;
+ text-transform: uppercase;
+ color: #FFF;
+ line-height: 1.1;
+}
+.header-subtitle {
+ font-size: 11px;
+ color: var(--fg-muted);
+ letter-spacing: 0.04em;
+}
+.header-ref {
+ margin-left: auto;
+ font-size: 11px;
+ color: var(--accent-blue);
+ font-weight: 600;
+ letter-spacing: 0.03em;
+}
+.header-status {
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ background: #064E3B;
+ border: 1px solid #10B981;
+ border-radius: 20px;
+ padding: 4px 12px;
+ font-size: 11px;
+ font-weight: 600;
+ color: #34D399;
+}
+.header-status-dot {
+ width: 6px;
+ height: 6px;
+ border-radius: 50%;
+ background: #34D399;
+ animation: pulse 2s infinite;
+}
+@keyframes pulse {
+ 0%, 100% { opacity: 1; }
+ 50% { opacity: 0.4; }
+}
+/* Main layout */
 .main-layout {
-  position: relative;
-  min-height: 520px;
+ display: flex;
+ flex: 1;
+ min-height: 0;
 }
-.map-container {
-  background: linear-gradient(135deg, #DCECE6 0%, #EBF4F0 100%);
-  border: 2px solid rgba(255,255,255,0.6);
-  border-radius: 16px;
-  position: relative;
-  overflow: visible;
-  box-shadow: var(--shadow);
-  min-height: 520px;
+/* Left Sidebar */
+.sidebar {
+ width: 340px;
+ min-width: 340px;
+ background: var(--bg-panel);
+ border-right: 1px solid var(--border);
+ display: flex;
+ flex-direction: column;
+ overflow: hidden;
+ z-index: 20;
+}
+.sidebar-tabs {
+ display: flex;
+ border-bottom: 1px solid var(--border);
+ flex-shrink: 0;
+}
+.sidebar-tab {
+ flex: 1;
+ padding: 10px 8px;
+ text-align: center;
+ font-size: 11px;
+ font-weight: 600;
+ text-transform: uppercase;
+ letter-spacing: 0.05em;
+ color: var(--fg-muted);
+ cursor: pointer;
+ border-bottom: 2px solid transparent;
+ transition: all 0.15s;
+ background: none;
+ border-top: none;
+ border-left: none;
+ border-right: none;
+}
+.sidebar-tab:hover { color: var(--fg); background: rgba(255,255,255,0.03); }
+.sidebar-tab.active {
+ color: #FFF;
+ border-bottom-color: var(--accent-red);
+ background: rgba(239,68,68,0.08);
+}
+.sidebar-content {
+ flex: 1;
+ overflow-y: auto;
+ padding: 16px;
+ display: flex;
+ flex-direction: column;
+ gap: 16px;
+}
+.sidebar-content::-webkit-scrollbar { width: 5px; }
+.sidebar-content::-webkit-scrollbar-track { background: transparent; }
+.sidebar-content::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+/* Sidebar sections */
+.section-label {
+ font-size: 10px;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.08em;
+ color: var(--fg-muted);
+ margin-bottom: 8px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+}
+.section-badge {
+ font-size: 10px;
+ font-weight: 700;
+ padding: 2px 8px;
+ border-radius: 10px;
+ background: #29240E;
+ border: 1px solid #CA8A04;
+ color: var(--accent-yellow);
+}
+/* Force type cards */
+.force-card {
+ display: flex;
+ align-items: center;
+ gap: 10px;
+ padding: 8px 12px;
+ border-radius: 8px;
+ border: 1px solid var(--border);
+ background: var(--bg-card);
+ cursor: pointer;
+ transition: all 0.15s;
+ margin-bottom: 6px;
+}
+.force-card:hover { border-color: var(--fg-muted); }
+.force-card.active {
+ border-color: var(--accent-red);
+ background: rgba(239,68,68,0.08);
+}
+.force-dot {
+ width: 8px;
+ height: 8px;
+ border-radius: 50%;
+ flex-shrink: 0;
+}
+.force-dot.red { background: var(--accent-red); }
+.force-dot.yellow { background: var(--accent-yellow); }
+.force-dot.orange { background: var(--accent-orange); }
+.force-dot.green { background: var(--accent-green); }
+.force-dot.teal { background: #14B8A6; }
+.force-label { font-size: 12px; font-weight: 500; color: var(--fg); }
+/* Quantity grid */
+.qty-grid {
+ display: grid;
+ grid-template-columns: repeat(6, 1fr);
+ gap: 4px;
+ margin-top: 6px;
+}
+.qty-btn {
+ padding: 6px 2px;
+ text-align: center;
+ font-size: 11px;
+ font-weight: 600;
+ border-radius: 6px;
+ border: 1px solid var(--border);
+ background: var(--bg-card);
+ color: var(--fg);
+ cursor: pointer;
+ transition: all 0.15s;
+}
+.qty-btn:hover { border-color: var(--fg-muted); }
+.qty-btn.active {
+ background: var(--accent-red);
+ border-color: var(--accent-red);
+ color: #FFF;
+}
+/* Active municipality callout */
+.active-muni-box {
+ border: 1px solid var(--accent-blue);
+ background: rgba(56,189,248,0.06);
+ border-radius: 10px;
+ padding: 12px;
+}
+.active-muni-title {
+ font-size: 12px;
+ font-weight: 700;
+ color: var(--accent-blue);
+ margin-bottom: 4px;
+}
+.active-muni-desc {
+ font-size: 11px;
+ color: var(--fg-muted);
+ line-height: 1.4;
+}
+/* Filter pills */
+.filter-grid {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 4px;
+}
+.filter-pill {
+ padding: 4px 10px;
+ font-size: 10px;
+ font-weight: 600;
+ border-radius: 14px;
+ border: 1px solid var(--border);
+ background: var(--bg-card);
+ color: var(--fg-muted);
+ cursor: pointer;
+ transition: all 0.15s;
+}
+.filter-pill:hover { border-color: var(--fg-muted); color: var(--fg); }
+.filter-pill.active {
+ background: #0284C7;
+ border-color: #0284C7;
+ color: #FFF;
+}
+/* Mobilization list */
+.mobi-list {
+ display: flex;
+ flex-direction: column;
+ gap: 4px;
+ max-height: 200px;
+ overflow-y: auto;
+}
+.mobi-item {
+ display: flex;
+ align-items: center;
+ gap: 8px;
+ padding: 6px 10px;
+ border-radius: 8px;
+ background: var(--bg-card);
+ border: 1px solid var(--border);
+ cursor: pointer;
+ transition: all 0.15s;
+}
+.mobi-item:hover { border-color: var(--accent-blue); }
+.mobi-item.active { border-color: var(--accent-blue); background: rgba(56,189,248,0.06); }
+.mobi-name { font-size: 12px; font-weight: 600; color: var(--fg); flex: 1; }
+.mobi-count { font-size: 11px; font-weight: 700; color: var(--accent-blue); }
+.mobi-bar {
+ position: absolute;
+ bottom: 0;
+ left: 0;
+ height: 2px;
+ background: var(--accent-blue);
+ border-radius: 0 0 8px 8px;
+ transition: width 0.3s;
+}
+.mobi-item { position: relative; overflow: hidden; }
+/* Map area */
+.map-area {
+ flex: 1;
+ position: relative;
+ background: #060A12;
+ overflow: hidden;
 }
 .map-svg { width: 100%; height: 100%; display: block; }
-.municipality { stroke: #FFF; stroke-width: 1; cursor: pointer; transition: opacity 0.2s; }
-.municipality:hover { opacity: 0.85; }
-.municipality.active { stroke: #FFF; stroke-width: 2.5; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+.municipality {
+ stroke: #1E293B;
+ stroke-width: 0.8;
+ cursor: pointer;
+ transition: all 0.2s;
+ opacity: 0.85;
+}
+.municipality:hover { opacity: 1; stroke: #FFF; stroke-width: 1.5; }
+.municipality.active { stroke: var(--accent-blue); stroke-width: 2; filter: drop-shadow(0 0 8px rgba(56,189,248,0.4)); opacity: 1; }
 .map-label {
-  font-family: 'Inter', sans-serif;
-  font-size: 9px;
-  font-weight: 600;
-  fill: var(--fg);
-  pointer-events: none;
-  text-anchor: middle;
+ font-family: 'Inter', sans-serif;
+ font-size: 8px;
+ font-weight: 600;
+ fill: #CBD5E1;
+ pointer-events: none;
+ text-anchor: middle;
+ text-shadow: 0 1px 3px rgba(0,0,0,0.8);
 }
 .map-pin { cursor: pointer; }
-.map-pin circle { fill: var(--accent-red); stroke: #FFF; stroke-width: 2; }
+.map-pin circle { fill: var(--accent-red); stroke: #FFF; stroke-width: 1.5; transition: r 0.2s; }
+.map-pin:hover circle { r: 8; }
 .map-pin-label {
-  font-family: 'Inter', sans-serif;
-  font-size: 10px;
-  font-weight: 600;
-  fill: var(--fg);
-  background: var(--bg-card);
+ font-family: 'Inter', sans-serif;
+ font-size: 9px;
+ font-weight: 700;
+ fill: #FFF;
+ paint-order: stroke;
+ stroke: rgba(0,0,0,0.7);
+ stroke-width: 3px;
 }
-.emblem {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* Floating detail card on map */
+.detail-card {
+ position: absolute;
+ top: 16px;
+ right: 16px;
+ width: 360px;
+ max-width: calc(100% - 32px);
+ background: var(--bg-panel);
+ border: 1px solid var(--border);
+ border-radius: 12px;
+ box-shadow: var(--shadow);
+ z-index: 25;
+ transition: transform 0.25s ease, opacity 0.25s ease;
+ overflow: hidden;
 }
-.emblem-seal {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  border: 3px solid #D4A017;
-  background: radial-gradient(circle, #246B3A 40%, #1A4D2B 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.detail-card.hidden {
+ opacity: 0;
+ pointer-events: none;
+ transform: translateY(-12px);
 }
-.emblem-seal svg { width: 28px; height: 28px; fill: #D4A017; }
-.emblem-text {
-  font-family: 'Barlow Condensed', sans-serif;
-  font-weight: 700;
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--fg);
-  line-height: 1.3;
+.detail-header {
+ display: flex;
+ align-items: center;
+ gap: 12px;
+ padding: 14px 16px;
+ border-bottom: 1px solid var(--border);
 }
-.data-card {
-  position: absolute;
-  top: 24px;
-  right: 24px;
-  width: 380px;
-  max-width: calc(100% - 48px);
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: 16px;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.18);
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  z-index: 20;
-  transition: transform 0.25s ease, opacity 0.25s ease;
+.detail-pin {
+ width: 36px;
+ height: 36px;
+ border-radius: 10px;
+ background: var(--table-header);
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ flex-shrink: 0;
 }
-.data-card.hidden {
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(12px);
+.detail-pin svg { width: 20px; height: 20px; fill: #FFF; }
+.detail-city { font-size: 16px; font-weight: 700; color: var(--fg); line-height: 1.2; }
+.detail-base { font-size: 11px; color: var(--accent-blue); margin-top: 2px; }
+.detail-close {
+ margin-left: auto;
+ width: 26px;
+ height: 26px;
+ border: none;
+ background: var(--bg-card);
+ color: var(--fg-muted);
+ font-size: 16px;
+ border-radius: 50%;
+ cursor: pointer;
+ display: flex;
+ align-items: center;
+ justify-content: center;
+ transition: all 0.15s;
 }
-.card-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  width: 28px;
-  height: 28px;
-  border: none;
-  background: var(--border-light);
-  color: var(--fg-muted);
-  font-size: 18px;
-  line-height: 1;
-  border-radius: 50%;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: background 0.15s, color 0.15s;
-  z-index: 21;
+.detail-close:hover { background: var(--accent-red); color: #FFF; }
+/* KPI row */
+.kpi-row {
+ display: grid;
+ grid-template-columns: 1fr 1fr;
+ gap: 8px;
+ padding: 12px 16px;
 }
-.card-close:hover {
-  background: var(--accent-red);
-  color: #FFF;
+.kpi-card {
+ border-radius: 10px;
+ padding: 12px;
+ text-align: center;
+ border: 1px solid var(--border);
 }
-.card-header { display: flex; align-items: flex-start; gap: 14px; padding-right: 32px; }
-.pin-badge {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
-  background: var(--table-header);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.pin-badge svg { width: 24px; height: 24px; fill: #FFF; }
-.card-title { font-size: 20px; font-weight: 700; color: var(--fg); margin: 0; line-height: 1.2; }
-.card-subtitle { font-size: 13px; color: var(--fg-muted); margin-top: 4px; }
-.kpi-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-top: 1px solid var(--border-light); border-bottom: 1px solid var(--border-light); padding: 16px 0; }
-.kpi-block { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.kpi-block:first-child { border-right: 1px solid var(--border-light); }
-.kpi-icon { width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; }
-.kpi-icon svg { width: 22px; height: 22px; }
-.kpi-icon.dark svg { fill: var(--icon-dark); }
-.kpi-icon.green svg { fill: var(--icon-green); }
-.kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--fg-muted); }
-.kpi-value { font-family: 'Barlow Condensed', sans-serif; font-size: 36px; font-weight: 700; color: var(--fg); line-height: 1; }
+.kpi-card.blue { background: rgba(56,189,248,0.06); border-color: rgba(56,189,248,0.2); }
+.kpi-card.green { background: rgba(34,197,94,0.06); border-color: rgba(34,197,94,0.2); }
+.kpi-icon { margin-bottom: 4px; }
+.kpi-icon svg { width: 20px; height: 20px; }
+.kpi-icon.blue svg { fill: var(--accent-blue); }
+.kpi-icon.green svg { fill: var(--accent-green); }
+.kpi-label { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-muted); margin-bottom: 2px; }
+.kpi-value { font-family: 'Barlow Condensed', sans-serif; font-size: 32px; font-weight: 700; line-height: 1; }
+.kpi-value.blue { color: var(--accent-blue); }
+.kpi-value.green { color: var(--accent-green); }
+/* Data table */
 .data-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .data-table thead th {
-  background: var(--table-header);
-  color: #FFF;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 10px 12px;
-  text-align: left;
+ background: var(--table-header);
+ color: #FFF;
+ font-size: 9px;
+ font-weight: 700;
+ text-transform: uppercase;
+ letter-spacing: 0.06em;
+ padding: 8px 12px;
+ text-align: left;
 }
-.data-table thead th:first-child { border-radius: 8px 0 0 0; }
-.data-table thead th:last-child { border-radius: 0 8px 0 0; text-align: right; }
-.data-table thead th:nth-child(2) { text-align: right; }
+.data-table thead th:nth-child(2),
+.data-table thead th:last-child { text-align: right; }
 .data-table tbody td {
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-light);
-  font-size: 13px;
-  vertical-align: middle;
+ padding: 7px 12px;
+ border-bottom: 1px solid var(--border);
+ font-size: 11px;
+ color: var(--fg);
+ vertical-align: middle;
 }
 .data-table tbody td:nth-child(2),
-.data-table tbody td:last-child { text-align: right; font-weight: 600; }
-.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody td:last-child { text-align: right; font-weight: 700; }
+.data-table tbody tr:hover { background: rgba(255,255,255,0.02); }
 .data-table tfoot td {
-  padding: 12px;
-  font-weight: 700;
-  font-size: 14px;
-  border-top: 2px solid var(--table-header);
-  background: rgba(59,89,120,0.06);
+ padding: 8px 12px;
+ font-weight: 700;
+ font-size: 12px;
+ border-top: 2px solid var(--table-header);
+ background: rgba(30,58,95,0.3);
+ color: var(--fg);
 }
 .data-table tfoot td:nth-child(2),
 .data-table tfoot td:last-child { text-align: right; }
 .inst-icon {
-  display: inline-flex;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  align-items: center;
-  justify-content: center;
-  margin-right: 8px;
-  vertical-align: middle;
-  font-size: 10px;
-  font-weight: 700;
-  color: #FFF;
+ display: inline-flex;
+ width: 18px;
+ height: 18px;
+ border-radius: 50%;
+ align-items: center;
+ justify-content: center;
+ margin-right: 6px;
+ vertical-align: middle;
+ font-size: 8px;
+ font-weight: 700;
+ color: #FFF;
 }
-.inst-cbmam { background: var(--icon-dark); }
+.inst-cbmam { background: #1E3A5F; }
 .inst-opamv7 { background: #D9822B; }
 .inst-opamv8 { background: #C63D2F; }
 .inst-fn { background: #1E4E79; }
 .inst-brig-mun { background: #2E7D32; }
 .inst-brig-sema { background: #7C3AED; }
-.callout-line {
-  position: absolute;
-  pointer-events: none;
+/* Scale bar */
+.scale-bar {
+ position: absolute;
+ bottom: 16px;
+ right: 16px;
+ display: flex;
+ align-items: center;
+ gap: 6px;
+ font-size: 9px;
+ color: var(--fg-muted);
+ background: rgba(10,15,26,0.8);
+ padding: 4px 10px;
+ border-radius: 6px;
+ border: 1px solid var(--border);
 }
+.scale-line {
+ width: 60px;
+ height: 2px;
+ background: var(--fg-muted);
+ position: relative;
+}
+.scale-line::before, .scale-line::after {
+ content: '';
+ position: absolute;
+ width: 1px;
+ height: 6px;
+ background: var(--fg-muted);
+ top: -2px;
+}
+.scale-line::before { left: 0; }
+.scale-line::after { right: 0; }
+/* Compass */
+.compass {
+ position: absolute;
+ top: 16px;
+ left: 16px;
+ width: 40px;
+ height: 40px;
+ opacity: 0.5;
+}
+.compass svg { width: 100%; height: 100%; fill: var(--fg-muted); }
+/* Responsive */
 @media (max-width: 860px) {
-  .data-card {
-    position: fixed;
-    top: auto;
-    bottom: 0;
-    right: 0;
-    left: 0;
-    width: 100%;
-    max-width: 100%;
-    border-radius: 16px 16px 0 0;
-    max-height: 60vh;
-    overflow-y: auto;
-  }
-  .map-container { min-height: 360px; }
+ .sidebar { display: none; }
+ .detail-card {
+ position: fixed;
+ top: auto;
+ bottom: 0;
+ right: 0;
+ left: 0;
+ width: 100%;
+ max-width: 100%;
+ border-radius: 12px 12px 0 0;
+ max-height: 60vh;
+ overflow-y: auto;
+ }
 }
 </style>
 
+<!-- Header -->
 <div class="header-bar">
-  <svg viewBox="0 0 24 24"><path d="M20.5 3l-.16.03L15 5.1 9 3 3.36 4.9c-.21.07-.36.25-.36.48V20.5c0 .28.22.5.5.5l.16-.03L9 18.9l6 2.1 5.64-1.9c.21-.07.36-.25.36-.48V3.5c0-.28-.22-.5-.5-.5zM15 19l-6-2.11V5l6 2.11V19z"/></svg>
-  <h1>Mapa Operacional CBMAM</h1>
+ <div class="header-emblem">
+ <svg viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM12 17a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
+ </div>
+ <div class="header-titles">
+ <h1 class="header-title">Mapa Operacional • Interior</h1>
+ <span class="header-subtitle">CBMAM • CBI</span>
+ </div>
+ <span class="header-ref">REF. 03/12/2026</span>
+ <div class="header-status">
+ <div class="header-status-dot"></div>
+ OPERAÇÃO AMAZONAS + VERDE
+ </div>
 </div>
 
+<!-- Main -->
 <div class="main-layout">
-  <div class="map-container" id="mapContainer">
-    <div class="emblem">
-      <div class="emblem-seal">
-        <svg viewBox="0 0 24 24"><path d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM12 17a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"/></svg>
-      </div>
-      <div class="emblem-text">MAPA<br>OPERACIONAL<br>CBMAM</div>
-    </div>
-    <svg class="map-svg" viewBox="0 0 600 450" preserveAspectRatio="xMidYMid meet" id="mapSvg">
-      <!-- Simplified Amazonas municipality polygons -->
-      <g id="municipalities"></g>
-      <g id="pins"></g>
-      <line id="calloutLine" class="callout-line" x1="0" y1="0" x2="0" y2="0" stroke="#FFF" stroke-width="1.5" stroke-dasharray="4,3" opacity="0"/>
-    </svg>
+ <!-- Left Sidebar -->
+ <div class="sidebar">
+ <div class="sidebar-tabs">
+ <button class="sidebar-tab active">Efetivo</button>
+ <button class="sidebar-tab">Aéreas</button>
+ <button class="sidebar-tab">Viaturas</button>
+ <button class="sidebar-tab">Fluvial</button>
+ <button class="sidebar-tab">Brasões</button>
+ </div>
+ <div class="sidebar-content">
+ <!-- Force Type -->
+ <div>
+ <div class="section-label">
+ Tipo de Força / Contingente
+ <span class="section-badge">Total 1.357</span>
+ </div>
+ <div class="force-card active" data-force="militar">
+ <div class="force-dot red"></div>
+ <span class="force-label">Militar (Serv. Ordinário)</span>
+ </div>
+ <div class="force-card" data-force="seg">
+ <div class="force-dot yellow"></div>
+ <span class="force-label">Militar (SEG Gratificado)</span>
+ </div>
+ <div class="force-card" data-force="brig-mun">
+ <div class="force-dot orange"></div>
+ <span class="force-label">Brigadista (Geral / Município)</span>
+ </div>
+ <div class="force-card" data-force="brig-sema">
+ <div class="force-dot teal"></div>
+ <span class="force-label">Brigadista SEMA (Estadual)</span>
+ </div>
+ <div class="force-card" data-force="prevfogo">
+ <div class="force-dot green"></div>
+ <span class="force-label">Prevfogo / IBAMA</span>
+ </div>
+ </div>
 
-    <div class="data-card" id="dataCard">
-      <button class="card-close" id="cardClose" aria-label="Fechar detalhes">&times;</button>
-    <div class="card-header">
-      <div class="pin-badge">
-        <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>
-      </div>
-      <div>
-        <div class="card-title" id="cardCity">MANAUS - AM</div>
-        <div class="card-subtitle" id="cardBase">Base Permanente</div>
-      </div>
-    </div>
+ <!-- Quantity -->
+ <div>
+ <div class="section-label">
+ Quantidade de Operacionais
+ <span style="color:var(--accent-blue);font-weight:700;font-size:11px;">10 OP.</span>
+ </div>
+ <div class="qty-grid">
+ <button class="qty-btn">4</button>
+ <button class="qty-btn">6</button>
+ <button class="qty-btn">7</button>
+ <button class="qty-btn">8</button>
+ <button class="qty-btn active">10</button>
+ <button class="qty-btn">12</button>
+ <button class="qty-btn">14</button>
+ <button class="qty-btn">15</button>
+ <button class="qty-btn">17</button>
+ <button class="qty-btn">20</button>
+ <button class="qty-btn">21</button>
+ <button class="qty-btn">38</button>
+ </div>
+ </div>
 
-    <div class="kpi-row">
-      <div class="kpi-block">
-        <div class="kpi-icon dark">
-          <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-        </div>
-        <div class="kpi-label">Efetivo Permanente</div>
-        <div class="kpi-value" id="kpiPerm">521</div>
-      </div>
-      <div class="kpi-block">
-        <div class="kpi-icon green">
-          <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-        </div>
-        <div class="kpi-label">Efetivo Serviço no Dia</div>
-        <div class="kpi-value" id="kpiServ">134</div>
-      </div>
-    </div>
+ <!-- Active Municipality -->
+ <div class="active-muni-box">
+ <div class="active-muni-title" id="sidebarActiveMuni">Município Ativo: Manaus</div>
+ <div class="active-muni-desc">Qualquer recurso arrastado ou clicado será vinculado a este município.</div>
+ </div>
 
-    <table class="data-table">
-      <thead>
-        <tr>
-          <th>Efetivo por Instituição / Força</th>
-          <th>Permanente</th>
-          <th>Serviço</th>
-        </tr>
-      </thead>
-      <tbody id="tableBody">
-        <tr><td><span class="inst-icon inst-cbmam">CB</span>CBMAM (serviço ordinário)</td><td>495</td><td>108</td></tr>
-        <tr><td><span class="inst-icon inst-opamv7">7ª</span>OPAM+V - 7ª Fase</td><td>0</td><td>0</td></tr>
-        <tr><td><span class="inst-icon inst-opamv8">8ª</span>OPAM+V - 8ª Fase</td><td>0</td><td>0</td></tr>
-        <tr><td><span class="inst-icon inst-fn">FN</span>Força Nacional (FN)</td><td>26</td><td>26</td></tr>
-        <tr><td><span class="inst-icon inst-brig-mun">BM</span>Brigadista Municipal</td><td>0</td><td>0</td></tr>
-        <tr><td><span class="inst-icon inst-brig-sema">SE</span>Brigadista SEMA</td><td>0</td><td>0</td></tr>
-      </tbody>
-      <tfoot>
-        <tr>
-          <td>TOTAL:</td>
-          <td id="totalPerm">521</td>
-          <td id="totalServ">134</td>
-        </tr>
-      </tfoot>
-    </table>
-  </div>
+ <!-- Filters -->
+ <div>
+ <div class="section-label">Filtrar no Mapa</div>
+ <div class="filter-grid">
+ <button class="filter-pill active">Todos</button>
+ <button class="filter-pill">1º CRBM</button>
+ <button class="filter-pill">2º CRBM</button>
+ <button class="filter-pill">3º CRBM</button>
+ <button class="filter-pill">4º CRBM</button>
+ <button class="filter-pill">Bases</button>
+ <button class="filter-pill">Arco Fogo</button>
+ <button class="filter-pill">Prevfogo</button>
+ <button class="filter-pill">Força Nac.</button>
+ <button class="filter-pill">Brigadistas</button>
+ </div>
+ </div>
+
+ <!-- Mobilization -->
+ <div>
+ <div class="section-label">
+ Mobilização Ativa
+ <span style="color:var(--accent-blue);font-weight:700;font-size:10px;">26 MUNICÍPIOS</span>
+ </div>
+ <div class="mobi-list" id="mobiList"></div>
+ </div>
+ </div>
+ </div>
+
+ <!-- Map -->
+ <div class="map-area" id="mapArea">
+ <div class="compass">
+ <svg viewBox="0 0 24 24"><path d="M12 2l3 7h7l-5.5 4.5 2 7L12 16l-6.5 4.5 2-7L2 9h7z"/></svg>
+ </div>
+ <svg class="map-svg" viewBox="0 0 600 450" preserveAspectRatio="xMidYMid meet" id="mapSvg">
+ <g id="municipalities"></g>
+ <g id="pins"></g>
+ </svg>
+ <div class="scale-bar">
+ <div class="scale-line"></div>
+ 100 km
+ </div>
+
+ <!-- Detail Card Overlay -->
+ <div class="detail-card" id="detailCard">
+ <div class="detail-header">
+ <div class="detail-pin">
+ <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z"/></svg>
+ </div>
+ <div>
+ <div class="detail-city" id="cardCity">MANAUS - AM</div>
+ <div class="detail-base" id="cardBase">Base Permanente</div>
+ </div>
+ <button class="detail-close" id="cardClose">&times;</button>
+ </div>
+ <div class="kpi-row">
+ <div class="kpi-card blue">
+ <div class="kpi-icon blue">
+ <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+ </div>
+ <div class="kpi-label">Efetivo Permanente</div>
+ <div class="kpi-value blue" id="kpiPerm">521</div>
+ </div>
+ <div class="kpi-card green">
+ <div class="kpi-icon green">
+ <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
+ </div>
+ <div class="kpi-label">Efetivo Serviço no Dia</div>
+ <div class="kpi-value green" id="kpiServ">134</div>
+ </div>
+ </div>
+ <table class="data-table">
+ <thead>
+ <tr>
+ <th>Efetivo por Instituição / Força</th>
+ <th>Perm.</th>
+ <th>Serv.</th>
+ </tr>
+ </thead>
+ <tbody id="tableBody"></tbody>
+ <tfoot>
+ <tr>
+ <td>TOTAL:</td>
+ <td id="totalPerm">521</td>
+ <td id="totalServ">134</td>
+ </tr>
+ </tfoot>
+ </table>
+ </div>
+ </div>
 </div>
 
 <script>
-// Municipality data from CBMAM OPERACIONAL Excel
 const municipalities = [
-  {id:'manaus',name:'Manaus',cx:310,cy:215,color:'#F6D83B',perm:495,serv:108,base:'Base Permanente - 1º GBM',fn:26,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'barcelos',name:'Barcelos',cx:195,cy:95,color:'#B8D6EC',perm:12,serv:2,base:'12º GBM',fn:0,brigMun:12,brigSema:0,opamv7:0,opamv8:0},
-  {id:'coari',name:'Coari',cx:245,cy:265,color:'#E8C7A8',perm:19,serv:4,base:'45º GBM',fn:0,brigMun:23,brigSema:12,opamv7:0,opamv8:0},
-  {id:'parintins',name:'Parintins',cx:460,cy:175,color:'#C7B8E6',perm:34,serv:8,base:'19º GBM',fn:0,brigMun:10,brigSema:0,opamv7:34,opamv8:0},
-  {id:'humaita',name:'Humaitá',cx:280,cy:345,color:'#EAB8C8',perm:28,serv:5,base:'7º GBM',fn:0,brigMun:0,brigSema:15,opamv7:0,opamv8:0},
-  {id:'tefe',name:'Tefé',cx:215,cy:235,color:'#B5E2D4',perm:31,serv:8,base:'44º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'apui',name:'Apuí',cx:340,cy:375,color:'#D8E6B5',perm:9,serv:9,base:'8º GBM',fn:0,brigMun:0,brigSema:15,opamv7:0,opamv8:0},
-  {id:'labrea',name:'Lábrea',cx:175,cy:365,color:'#E8C7A8',perm:10,serv:5,base:'12º GBM',fn:0,brigMun:10,brigSema:15,opamv7:0,opamv8:0},
-  {id:'manicore',name:'Manicoré',cx:310,cy:310,color:'#C7B8E6',perm:8,serv:8,base:'13º GBM',fn:0,brigMun:20,brigSema:7,opamv7:2,opamv8:0},
-  {id:'itacoatiara',name:'Itacoatiara',cx:385,cy:200,color:'#EAB8C8',perm:28,serv:11,base:'17º GBM',fn:0,brigMun:0,brigSema:0,opamv7:6,opamv8:0},
-  {id:'manacapuru',name:'Manacapuru',cx:285,cy:200,color:'#B5E2D4',perm:30,serv:14,base:'18º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'presfigueiredo',name:'Pres. Figueiredo',cx:330,cy:155,color:'#D8E6B5',perm:26,serv:9,base:'20º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'riopretoeva',name:'Rio Preto da Eva',cx:345,cy:195,color:'#B8D6EC',perm:22,serv:14,base:'21º GBM',fn:0,brigMun:11,brigSema:0,opamv7:6,opamv8:0},
-  {id:'iranduba',name:'Iranduba',cx:295,cy:225,color:'#E8C7A8',perm:28,serv:17,base:'22º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'autazes',name:'Autazes',cx:350,cy:245,color:'#C7B8E6',perm:7,serv:10,base:'23º GBM',fn:0,brigMun:13,brigSema:6,opamv7:0,opamv8:0},
-  {id:'novoairao',name:'Novo Airão',cx:255,cy:155,color:'#EAB8C8',perm:17,serv:4,base:'33º GBM',fn:0,brigMun:2,brigSema:0,opamv7:0,opamv8:0},
-  {id:'tabatinga',name:'Tabatinga',cx:120,cy:310,color:'#B5E2D4',perm:22,serv:9,base:'43º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0},
-  {id:'atalaianorte',name:'Atalaia do Norte',cx:100,cy:280,color:'#D8E6B5',perm:9,serv:2,base:'48º GBM',fn:0,brigMun:15,brigSema:0,opamv7:0,opamv8:0},
-  {id:'envira',name:'Envira',cx:155,cy:310,color:'#B8D6EC',perm:8,serv:1,base:'52º GBM',fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0},
-  {id:'jutai',name:'Jutaí',cx:165,cy:275,color:'#E8C7A8',perm:8,serv:2,base:'58º GBM',fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0},
-  {id:'maues',name:'Maués',cx:420,cy:250,color:'#C7B8E6',perm:6,serv:5,base:'35º GBM',fn:0,brigMun:13,brigSema:0,opamv7:0,opamv8:0},
-  {id:'nhamunda',name:'Nhamundá',cx:440,cy:145,color:'#EAB8C8',perm:7,serv:7,base:'38º GBM',fn:0,brigMun:14,brigSema:0,opamv7:4,opamv8:0},
-  {id:'itapiranga',name:'Itapiranga',cx:400,cy:185,color:'#B5E2D4',perm:9,serv:5,base:'34º GBM',fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0},
-  {id:'manaquiri',name:'Manaquiri',cx:305,cy:245,color:'#D8E6B5',perm:8,serv:7,base:'36º GBM',fn:0,brigMun:7,brigSema:9,opamv7:0,opamv8:0},
-  {id:'novoaripuana',name:'Novo Aripuanã',cx:350,cy:290,color:'#B8D6EC',perm:7,serv:4,base:'14º GBM',fn:0,brigMun:0,brigSema:12,opamv7:1,opamv8:0},
-  {id:'tapaua',name:'Tapauá',cx:210,cy:310,color:'#E8C7A8',perm:5,serv:4,base:'16º GBM',fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0}
+ {id:'manaus',name:'Manaus',cx:310,cy:215,color:'#F6D83B',perm:495,serv:108,fn:26,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'barcelos',name:'Barcelos',cx:195,cy:95,color:'#58A6A6',perm:12,serv:2,fn:0,brigMun:12,brigSema:0,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'coari',name:'Coari',cx:245,cy:265,color:'#E8C7A8',perm:19,serv:4,fn:0,brigMun:23,brigSema:12,opamv7:0,opamv8:0,crbm:'3'},
+ {id:'parintins',name:'Parintins',cx:460,cy:175,color:'#7DA2D6',perm:34,serv:8,fn:0,brigMun:10,brigSema:0,opamv7:34,opamv8:0,crbm:'2'},
+ {id:'humaita',name:'Humaitá',cx:280,cy:345,color:'#F2A7B8',perm:28,serv:5,fn:0,brigMun:0,brigSema:15,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'tefe',name:'Tefé',cx:215,cy:235,color:'#9FD3A8',perm:31,serv:8,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'3'},
+ {id:'apui',name:'Apuí',cx:340,cy:375,color:'#C8A2C8',perm:9,serv:9,fn:0,brigMun:0,brigSema:15,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'labrea',name:'Lábrea',cx:175,cy:365,color:'#E69A8D',perm:10,serv:5,fn:0,brigMun:10,brigSema:15,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'manicore',name:'Manicoré',cx:310,cy:310,color:'#F2A7B8',perm:8,serv:8,fn:0,brigMun:20,brigSema:7,opamv7:2,opamv8:0,crbm:'1'},
+ {id:'itacoatiara',name:'Itacoatiara',cx:385,cy:200,color:'#E8C7A8',perm:28,serv:11,fn:0,brigMun:0,brigSema:0,opamv7:6,opamv8:0,crbm:'2'},
+ {id:'manacapuru',name:'Manacapuru',cx:285,cy:200,color:'#9FD3A8',perm:30,serv:14,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'presfigueiredo',name:'Pres. Figueiredo',cx:330,cy:155,color:'#58A6A6',perm:26,serv:9,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'riopretoeva',name:'Rio Preto da Eva',cx:345,cy:195,color:'#7DA2D6',perm:22,serv:14,fn:0,brigMun:11,brigSema:0,opamv7:6,opamv8:0,crbm:'2'},
+ {id:'iranduba',name:'Iranduba',cx:295,cy:225,color:'#C8A2C8',perm:28,serv:17,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'autazes',name:'Autazes',cx:350,cy:245,color:'#E69A8D',perm:7,serv:10,fn:0,brigMun:13,brigSema:6,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'novoairao',name:'Novo Airão',cx:255,cy:155,color:'#F2A7B8',perm:17,serv:4,fn:0,brigMun:2,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'tabatinga',name:'Tabatinga',cx:120,cy:310,color:'#9FD3A8',perm:22,serv:9,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'3'},
+ {id:'atalaianorte',name:'Atalaia do Norte',cx:100,cy:280,color:'#58A6A6',perm:9,serv:2,fn:0,brigMun:15,brigSema:0,opamv7:0,opamv8:0,crbm:'3'},
+ {id:'envira',name:'Envira',cx:155,cy:310,color:'#7DA2D6',perm:8,serv:1,fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'jutai',name:'Jutaí',cx:165,cy:275,color:'#E8C7A8',perm:8,serv:2,fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0,crbm:'1'},
+ {id:'maues',name:'Maués',cx:420,cy:250,color:'#C8A2C8',perm:6,serv:5,fn:0,brigMun:13,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'nhamunda',name:'Nhamundá',cx:440,cy:145,color:'#E69A8D',perm:7,serv:7,fn:0,brigMun:14,brigSema:0,opamv7:4,opamv8:0,crbm:'2'},
+ {id:'itapiranga',name:'Itapiranga',cx:400,cy:185,color:'#9FD3A8',perm:9,serv:5,fn:0,brigMun:11,brigSema:0,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'manaquiri',name:'Manaquiri',cx:305,cy:245,color:'#58A6A6',perm:8,serv:7,fn:0,brigMun:7,brigSema:9,opamv7:0,opamv8:0,crbm:'2'},
+ {id:'novoaripuana',name:'Novo Aripuanã',cx:350,cy:290,color:'#7DA2D6',perm:7,serv:4,fn:0,brigMun:0,brigSema:12,opamv7:1,opamv8:0,crbm:'1'},
+ {id:'tapaua',name:'Tapauá',cx:210,cy:310,color:'#E8C7A8',perm:5,serv:4,fn:0,brigMun:0,brigSema:0,opamv7:0,opamv8:0,crbm:'1'}
 ];
 
-// Simplified polygon shapes for each municipality (approximate positions)
 const polygons = {
-  manaus:'295,200 325,195 335,210 330,230 310,235 290,225 288,210',
-  barcelos:'160,60 230,55 240,90 230,130 190,135 155,110 150,80',
-  coari:'220,240 270,235 280,260 270,290 235,295 215,275 210,255',
-  parintins:'435,150 485,145 495,170 485,200 450,205 430,185 428,165',
-  humaita:'255,320 305,315 315,345 300,375 265,378 248,355 245,335',
-  tefe:'190,210 240,205 248,235 238,260 205,265 185,245 182,225',
-  apui:'315,350 365,345 375,375 360,405 325,408 308,385 305,365',
-  labrea:'145,340 200,335 210,365 195,395 160,398 140,375 138,355',
-  manicore:'285,285 335,280 345,310 330,340 295,343 278,320 275,300',
-  itacoatiara:'360,175 410,170 420,200 405,225 370,228 352,208 350,190',
-  manacapuru:'260,175 310,170 318,200 305,225 270,228 252,208 250,190',
-  presfigueiredo:'305,130 355,125 365,155 350,180 315,183 298,163 295,145',
-  riopretoeva:'320,175 370,170 378,195 365,218 330,220 312,200 310,185',
-  iranduba:'270,205 320,200 328,225 315,248 280,250 262,232 260,218',
-  autazes:'325,225 375,220 385,245 370,270 335,273 318,253 315,238',
-  novoairao:'230,130 280,125 288,155 275,178 240,180 222,162 220,145',
-  tabatinga:'90,285 145,280 155,310 140,340 105,343 85,322 82,300',
-  atalaianorte:'70,255 125,250 135,280 120,305 85,308 65,288 62,268',
-  envira:'130,285 180,280 190,310 175,335 140,338 122,318 120,300',
-  jutai:'140,250 190,245 200,275 185,300 150,303 132,283 130,265',
-  maues:'395,225 445,220 455,250 440,275 405,278 388,258 385,240',
-  nhamunda:'415,120 465,115 475,145 460,170 425,173 408,153 405,135',
-  itapiranga:'375,160 425,155 435,185 420,210 385,213 368,193 365,175',
-  manaquiri:'280,228 330,223 338,248 325,270 290,273 272,255 270,240',
-  novoaripuana:'325,265 375,260 385,290 370,315 335,318 318,298 315,280',
-  tapaua:'185,285 235,280 245,310 230,335 195,338 178,318 175,300'
+ manaus:'295,200 325,195 335,210 330,230 310,235 290,225 288,210',
+ barcelos:'160,60 230,55 240,90 230,130 190,135 155,110 150,80',
+ coari:'220,240 270,235 280,260 270,290 235,295 215,275 210,255',
+ parintins:'435,150 485,145 495,170 485,200 450,205 430,185 428,165',
+ humaita:'255,320 305,315 315,345 300,375 265,378 248,355 245,335',
+ tefe:'190,210 240,205 248,235 238,260 205,265 185,245 182,225',
+ apui:'315,350 365,345 375,375 360,405 325,408 308,385 305,365',
+ labrea:'145,340 200,335 210,365 195,395 160,398 140,375 138,355',
+ manicore:'285,285 335,280 345,310 330,340 295,343 278,320 275,300',
+ itacoatiara:'360,175 410,170 420,200 405,225 370,228 352,208 350,190',
+ manacapuru:'260,175 310,170 318,200 305,225 270,228 252,208 250,190',
+ presfigueiredo:'305,130 355,125 365,155 350,180 315,183 298,163 295,145',
+ riopretoeva:'320,175 370,170 378,195 365,218 330,220 312,200 310,185',
+ iranduba:'270,205 320,200 328,225 315,248 280,250 262,232 260,218',
+ autazes:'325,225 375,220 385,245 370,270 335,273 318,253 315,238',
+ novoairao:'230,130 280,125 288,155 275,178 240,180 222,162 220,145',
+ tabatinga:'90,285 145,280 155,310 140,340 105,343 85,322 82,300',
+ atalaianorte:'70,255 125,250 135,280 120,305 85,308 65,288 62,268',
+ envira:'130,285 180,280 190,310 175,335 140,338 122,318 120,300',
+ jutai:'140,250 190,245 200,275 185,300 150,303 132,283 130,265',
+ maues:'395,225 445,220 455,250 440,275 405,278 388,258 385,240',
+ nhamunda:'415,120 465,115 475,145 460,170 425,173 408,153 405,135',
+ itapiranga:'375,160 425,155 435,185 420,210 385,213 368,193 365,175',
+ manaquiri:'280,228 330,223 338,248 325,270 290,273 272,255 270,240',
+ novoaripuana:'325,265 375,260 385,290 370,315 335,318 318,298 315,280',
+ tapaua:'185,285 235,280 245,310 230,335 195,338 178,318 175,300'
 };
 
 let activeId = 'manaus';
 
-document.getElementById('cardClose').addEventListener('click', () => {
-  document.getElementById('dataCard').classList.add('hidden');
-  document.getElementById('calloutLine').setAttribute('opacity', '0');
-});
+function getTotal(m) {
+ return m.perm + m.fn + m.brigMun + m.brigSema + m.opamv7 + m.opamv8;
+}
 
 function renderMap() {
-  const mGroup = document.getElementById('municipalities');
-  const pGroup = document.getElementById('pins');
-  mGroup.innerHTML = '';
-  pGroup.innerHTML = '';
+ const mGroup = document.getElementById('municipalities');
+ const pGroup = document.getElementById('pins');
+ mGroup.innerHTML = '';
+ pGroup.innerHTML = '';
 
-  municipalities.forEach(m => {
-    const pts = polygons[m.id];
-    if (!pts) return;
-    const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
-    poly.setAttribute('points', pts);
-    poly.setAttribute('fill', m.color);
-    poly.setAttribute('class', 'municipality' + (m.id === activeId ? ' active' : ''));
-    poly.setAttribute('data-id', m.id);
-    poly.addEventListener('click', () => selectMunicipality(m.id));
-    mGroup.appendChild(poly);
+ municipalities.forEach(m => {
+ const pts = polygons[m.id];
+ if (!pts) return;
+ const poly = document.createElementNS('http://www.w3.org/2000/svg','polygon');
+ poly.setAttribute('points', pts);
+ poly.setAttribute('fill', m.color);
+ poly.setAttribute('class', 'municipality' + (m.id === activeId ? ' active' : ''));
+ poly.setAttribute('data-id', m.id);
+ poly.addEventListener('click', () => selectMunicipality(m.id));
+ mGroup.appendChild(poly);
 
-    // Label
-    const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
-    txt.setAttribute('x', m.cx);
-    txt.setAttribute('y', m.cy + 3);
-    txt.setAttribute('class', 'map-label');
-    txt.textContent = m.name;
-    mGroup.appendChild(txt);
-  });
+ const txt = document.createElementNS('http://www.w3.org/2000/svg','text');
+ txt.setAttribute('x', m.cx);
+ txt.setAttribute('y', m.cy + 3);
+ txt.setAttribute('class', 'map-label');
+ txt.textContent = m.name;
+ mGroup.appendChild(txt);
+ });
 
-  // Pins for key cities
-  ['manaus','barcelos','coari','parintins','humaita'].forEach(id => {
-    const m = municipalities.find(x => x.id === id);
-    if (!m) return;
-    const g = document.createElementNS('http://www.w3.org/2000/svg','g');
-    g.setAttribute('class','map-pin');
-    g.setAttribute('transform', `translate(${m.cx},${m.cy - 20})`);
-    g.addEventListener('click', () => selectMunicipality(m.id));
-    const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
-    c.setAttribute('r','6');
-    g.appendChild(c);
-    const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
-    lbl.setAttribute('x','10');
-    lbl.setAttribute('y','4');
-    lbl.setAttribute('class','map-pin-label');
-    lbl.setAttribute('fill','var(--fg)');
-    lbl.textContent = m.name;
-    g.appendChild(lbl);
-    pGroup.appendChild(g);
-  });
+ ['manaus','barcelos','coari','parintins','humaita','tefe'].forEach(id => {
+ const m = municipalities.find(x => x.id === id);
+ if (!m) return;
+ const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+ g.setAttribute('class','map-pin');
+ g.setAttribute('transform', `translate(${m.cx},${m.cy - 18})`);
+ g.addEventListener('click', () => selectMunicipality(m.id));
+ const c = document.createElementNS('http://www.w3.org/2000/svg','circle');
+ c.setAttribute('r','5');
+ g.appendChild(c);
+ const lbl = document.createElementNS('http://www.w3.org/2000/svg','text');
+ lbl.setAttribute('x','0');
+ lbl.setAttribute('y','-10');
+ lbl.setAttribute('class','map-pin-label');
+ lbl.setAttribute('text-anchor','middle');
+ lbl.textContent = m.name;
+ g.appendChild(lbl);
+ pGroup.appendChild(g);
+ });
+}
+
+function renderMobilization() {
+ const sorted = [...municipalities].sort((a,b) => getTotal(b) - getTotal(a));
+ const list = document.getElementById('mobiList');
+ list.innerHTML = sorted.map(m => {
+ const total = getTotal(m);
+ const pct = Math.min(100, (total / 521) * 100);
+ return `<div class="mobi-item${m.id === activeId ? ' active' : ''}" data-id="${m.id}" onclick="selectMunicipality('${m.id}')">
+ <span class="mobi-name">${m.name}</span>
+ <span class="mobi-count">${total} op.</span>
+ <div class="mobi-bar" style="width:${pct}%"></div>
+ </div>`;
+ }).join('');
 }
 
 function selectMunicipality(id) {
-  activeId = id;
-  const m = municipalities.find(x => x.id === id);
-  if (!m) return;
+ activeId = id;
+ const m = municipalities.find(x => x.id === id);
+ if (!m) return;
 
-  // Update map highlight
-  document.querySelectorAll('.municipality').forEach(el => {
-    el.classList.toggle('active', el.getAttribute('data-id') === id);
-  });
+ document.querySelectorAll('.municipality').forEach(el => {
+ el.classList.toggle('active', el.getAttribute('data-id') === id);
+ });
 
-  // Callout line from selected municipality to card
-  const line = document.getElementById('calloutLine');
-  line.setAttribute('x1', m.cx);
-  line.setAttribute('y1', m.cy);
-  line.setAttribute('x2', 520);
-  line.setAttribute('y2', 120);
-  line.setAttribute('opacity', '0.6');
+ document.querySelectorAll('.mobi-item').forEach(el => {
+ el.classList.toggle('active', el.getAttribute('data-id') === id);
+ });
 
-  // Show card overlay
-  const card = document.getElementById('dataCard');
-  card.classList.remove('hidden');
+ document.getElementById('sidebarActiveMuni').textContent = `Município Ativo: ${m.name}`;
 
-  // Update card
-  document.getElementById('cardCity').textContent = m.name.toUpperCase() + ' - AM';
-  document.getElementById('cardBase').textContent = 'Base Permanente';
+ const card = document.getElementById('detailCard');
+ card.classList.remove('hidden');
 
-  const totalPerm = m.perm + m.fn + m.brigMun + m.brigSema + m.opamv7 + m.opamv8;
-  const totalServ = m.serv;
+ document.getElementById('cardCity').textContent = m.name.toUpperCase() + ' - AM';
+ document.getElementById('cardBase').textContent = 'Base Permanente';
 
-  document.getElementById('kpiPerm').textContent = totalPerm;
-  document.getElementById('kpiServ').textContent = totalServ;
+ const totalPerm = getTotal(m);
+ const totalServ = m.serv;
 
-  const rows = [
-    {cls:'inst-cbmam',label:'CBMAM (serviço ordinário)',p:m.perm,s:m.serv},
-    {cls:'inst-opamv7',label:'OPAM+V - 7ª Fase',p:m.opamv7,s:0},
-    {cls:'inst-opamv8',label:'OPAM+V - 8ª Fase',p:m.opamv8,s:0},
-    {cls:'inst-fn',label:'Força Nacional (FN)',p:m.fn,s:m.fn > 0 ? m.fn : 0},
-    {cls:'inst-brig-mun',label:'Brigadista Municipal',p:m.brigMun,s:0},
-    {cls:'inst-brig-sema',label:'Brigadista SEMA',p:m.brigSema,s:0}
-  ];
+ document.getElementById('kpiPerm').textContent = totalPerm;
+ document.getElementById('kpiServ').textContent = totalServ;
 
-  const tbody = document.getElementById('tableBody');
-  tbody.innerHTML = rows.map(r =>
-    `<tr><td><span class="inst-icon ${r.cls}">${r.label.substring(0,2).toUpperCase()}</span>${r.label}</td><td>${r.p}</td><td>${r.s}</td></tr>`
-  ).join('');
+ const rows = [
+ {cls:'inst-cbmam',label:'CBMAM (serviço ordinário)',p:m.perm,s:m.serv},
+ {cls:'inst-opamv7',label:'OPAM+V - 7ª Fase',p:m.opamv7,s:0},
+ {cls:'inst-opamv8',label:'OPAM+V - 8ª Fase',p:m.opamv8,s:0},
+ {cls:'inst-fn',label:'Força Nacional (FN)',p:m.fn,s:m.fn > 0 ? m.fn : 0},
+ {cls:'inst-brig-mun',label:'Brigadista Municipal',p:m.brigMun,s:0},
+ {cls:'inst-brig-sema',label:'Brigadista SEMA',p:m.brigSema,s:0}
+ ];
 
-  document.getElementById('totalPerm').textContent = totalPerm;
-  document.getElementById('totalServ').textContent = totalServ;
+ document.getElementById('tableBody').innerHTML = rows.map(r =>
+ `<tr><td><span class="inst-icon ${r.cls}">${r.label.substring(0,2).toUpperCase()}</span>${r.label}</td><td>${r.p}</td><td>${r.s}</td></tr>`
+ ).join('');
+
+ document.getElementById('totalPerm').textContent = totalPerm;
+ document.getElementById('totalServ').textContent = totalServ;
 }
 
+document.getElementById('cardClose').addEventListener('click', () => {
+ document.getElementById('detailCard').classList.add('hidden');
+});
+
+// Sidebar interactivity
+document.querySelectorAll('.force-card').forEach(el => {
+ el.addEventListener('click', () => {
+ document.querySelectorAll('.force-card').forEach(c => c.classList.remove('active'));
+ el.classList.add('active');
+ });
+});
+
+document.querySelectorAll('.qty-btn').forEach(el => {
+ el.addEventListener('click', () => {
+ document.querySelectorAll('.qty-btn').forEach(c => c.classList.remove('active'));
+ el.classList.add('active');
+ });
+});
+
+document.querySelectorAll('.filter-pill').forEach(el => {
+ el.addEventListener('click', () => {
+ document.querySelectorAll('.filter-pill').forEach(c => c.classList.remove('active'));
+ el.classList.add('active');
+ });
+});
+
 renderMap();
+renderMobilization();
 selectMunicipality('manaus');
 </script>
